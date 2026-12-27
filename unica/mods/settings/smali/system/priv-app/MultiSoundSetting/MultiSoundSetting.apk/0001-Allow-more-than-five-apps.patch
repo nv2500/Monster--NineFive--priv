@@ -1,0 +1,59 @@
+From: MonsterROM_NEXT <monsterrom@localhost>
+Subject: [PATCH] Allow more than five apps in Separate app sound
+
+diff --git a/smali_classes2/com/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment.smali b/smali_classes2/com/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment.smali
+--- a/smali_classes2/com/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment.smali
++++ b/smali_classes2/com/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment.smali
+@@ -2038,24 +2038,6 @@
+     goto/16 :goto_0
+ 
+     :cond_4
+-    iget-object v1, p0, Lcom/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment;->mSelectedAppList:Ljava/util/ArrayList;
+-
+-    invoke-virtual {v1}, Ljava/util/ArrayList;->size()I
+-
+-    move-result v1
+-
+-    const/4 v2, 0x5
+-
+-    if-lt v1, v2, :cond_5
+-
+-    iget v1, p0, Lcom/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment;->mMode:I
+-
+-    if-nez v1, :cond_5
+-
+-    invoke-direct {p0, v0}, Lcom/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment;->updateSelectApps(Z)V
+-
+-    invoke-direct {p0, v0}, Lcom/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment;->setFooterEnabled(Z)V
+-
+     :cond_5
+     return-void
+ .end method
+@@ -2310,27 +2292,7 @@
+     :goto_0
+     invoke-direct {p0}, Lcom/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment;->saveSelectAppList()V
+ 
+-    iget-object p1, p0, Lcom/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment;->mSelectedAppList:Ljava/util/ArrayList;
+-
+-    invoke-virtual {p1}, Ljava/util/ArrayList;->size()I
+-
+-    move-result p1
+-
+-    const/4 p2, 0x5
+-
+     const/4 v0, 0x0
+-
+-    if-lt p1, p2, :cond_2
+-
+-    iget p1, p0, Lcom/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment;->mMode:I
+-
+-    if-nez p1, :cond_2
+-
+-    invoke-direct {p0, v0}, Lcom/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment;->updateSelectApps(Z)V
+-
+-    invoke-direct {p0, v0}, Lcom/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment;->setFooterEnabled(Z)V
+-
+-    goto :goto_1
+ 
+     :cond_2
+     iget-boolean p1, p0, Lcom/samsung/android/setting/multisound/view/fragment/SelectMultipleAppsFragment;->mNeedToEnable:Z
