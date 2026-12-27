@@ -1,0 +1,4 @@
+id=chrome
+name=Chrome patches
+author=2500
+description=Applies chrome-specific patches in work dir.
