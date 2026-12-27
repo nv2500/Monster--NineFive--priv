@@ -1,0 +1,4 @@
+id=kernel
+name=Exynos 2100 Chiclet kernel
+author=MonsterROM
+description=Installs the Exynos 2100 kernel and matching vendor modules for One UI 9.5.

@@ -1,0 +1,37 @@
+out/
+/kernel/source/.chiclet-kernel/
+
+# Cert
+security/unica_ota.x509.pem
+security/unica_ota.pk8
+security/unica_platform.x509.pem
+security/unica_platform.pk8
+
+#
+# We don't want to ignore the following even if they are dot-files
+#
+!.gitattributes
+!.gitignore
+!.gitmodules
+
+# skip big file of Camera app
+unica/patches/camera/system/priv-app/SamsungCamera/SamsungCamera.apk
+
+unica/gsi-prototypes
+unica/gsi-mods
+unica/gsi/missing/system
+unica/gsi/zz_coloros17
+unica/mods/miracle/system/app/Chrome64/Chrome64.apk
+unica/patches/camera/system/priv-app/SingleTakeService/SingleTakeService.apk
+
+external/
+
+unica/mods/cc
+unica/mods-r9s/chrome/product/app/Chrome64/Chrome64.apk
+unica/mods-r9s/chrome/product/app/TrichromeLibrary64/TrichromeLibrary64.apk
+unica/mods-r9s/chrome/product/app/WebViewGoogle64/WebViewGoogle64.apk
+/tmp_re
+
+scripts.org.zip
+
+/misc

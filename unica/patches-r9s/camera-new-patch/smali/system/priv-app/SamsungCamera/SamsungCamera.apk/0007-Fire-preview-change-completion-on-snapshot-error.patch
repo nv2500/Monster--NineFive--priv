@@ -1,0 +1,49 @@
+Subject: [PATCH] Fire preview-change completion on snapshot error
+
+Camera 17.5.02.1 (SM-S947B) PreviewAnimationLayerView.o()
+(onPreviewSnapShotError) only sets the has-snapshot flag in the
+PREVIEW_CHANGE/SWITCH_FACING branch. It never invokes the pending
+completion listener (field n, Ldd/z1;), which is what restarts the
+preview (transition/a.c() -> fc/g0.l0()) after a ratio change.
+
+On r9s the snapshot PixelCopy always fails with
+ERROR_DESTINATION_INVALID (3): wf/k.b() creates the bitmap at the
+portrait layout size (e.g. 1080x1920) while the source rect is in
+the landscape surface-buffer coordinates (1920x1080), so the sizes
+never match (21:43:57 ratio.log: "handlePixelCopyResult error : 3"
+twice, then silence). With no completion callback the preview never
+restarts: previous ratio stays and all controls are untouchable
+until the app is exited. On S26 stock PixelCopy succeeds, so the
+deadlock path is never taken.
+
+Invoke and clear the pending listener in the error branch so the
+preview restart proceeds without the snapshot bitmap (the preview
+animation overlay simply shows no snapshot image). This is a
+Java/Smali UI-flow change only; the stock r9s Camera HAL and
+libexynoscamera3 are untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/com/sec/android/app/camera/layer/previewanimation/PreviewAnimationLayerView.smali b/smali/com/sec/android/app/camera/layer/previewanimation/PreviewAnimationLayerView.smali
+--- a/smali/com/sec/android/app/camera/layer/previewanimation/PreviewAnimationLayerView.smali
++++ b/smali/com/sec/android/app/camera/layer/previewanimation/PreviewAnimationLayerView.smali
+@@ -2842,6 +2842,17 @@
+ 
+     iput-boolean v0, p0, Lcom/sec/android/app/camera/layer/previewanimation/PreviewAnimationLayerView;->e:Z
+ 
++    iget-object v0, p0, Lcom/sec/android/app/camera/layer/previewanimation/PreviewAnimationLayerView;->n:Ldd/z1;
++
++    if-eqz v0, :cond_2
++
++    const/4 v1, 0x0
++
++    iput-object v1, p0, Lcom/sec/android/app/camera/layer/previewanimation/PreviewAnimationLayerView;->n:Ldd/z1;
++
++    invoke-interface {v0}, Ldd/z1;->c()V
++
++    :cond_2
+     return-void
+ .end method
+ 

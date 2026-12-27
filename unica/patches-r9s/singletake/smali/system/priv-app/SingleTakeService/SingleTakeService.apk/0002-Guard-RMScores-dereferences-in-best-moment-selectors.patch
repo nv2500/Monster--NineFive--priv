@@ -1,0 +1,121 @@
+Subject: [PATCH] Guard RMScores dereferences in best-moment selectors
+
+When the HAL RM (rapid moment) data surface yields no scores for a
+frame (r9s HAL does not feed it), FrameInfo.rmScores stays null.
+BMSelectorHelper (Z0/a) dereferences rmScores.clarityScore /
+exposureScore unguarded in b()/c()/d(), and Z0/l reads blinkStatus
+unguarded; the resulting NPE aborts NORMAL_BM selection entirely
+("JSON Writing Exception", BM count=0, no photo outputs).
+
+Treat missing RM scores as unknown instead of rejecting the frame:
+b()/c()/d() return false (not blurry / not low-light-blur) when
+rmScores is null, and blinkStatus reads default to 0. Complements
+keeping UNIHAL_RM_SUPPORTED=true in service-feature.xml (which
+creates the RM data surface in the first place).
+
+Target: SingleTakeService (SM-S947B) as decoded by the project
+build (scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/Z0/a.smali b/smali/Z0/a.smali
+--- a/smali/Z0/a.smali
++++ b/smali/Z0/a.smali
+@@ -973,9 +973,22 @@
+     return v2
+ 
+     :cond_0
++    iget-object v1, p0, Lcom/samsung/android/singletake/service/json/FrameInfo;->rmScores:Lcom/samsung/android/singletake/service/json/RMScores;
++
++    if-eqz v1, :cond_no_rm_b
++
+     new-instance v1, Ljava/lang/StringBuilder;
+ 
+     const-string v3, "Clarity Score "
++
++    goto :goto_rm_b
++
++    :cond_no_rm_b
++    const/4 v2, 0x0
++
++    return v2
++
++    :goto_rm_b
+ 
+     invoke-direct {v1, v3}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+ 
+@@ -1159,6 +1172,10 @@
+     return v1
+ 
+     :cond_0
++    iget-object v0, p0, Lcom/samsung/android/singletake/service/json/FrameInfo;->rmScores:Lcom/samsung/android/singletake/service/json/RMScores;
++
++    if-eqz v0, :cond_1
++
+     iget-object p0, p0, Lcom/samsung/android/singletake/service/json/FrameInfo;->rmScores:Lcom/samsung/android/singletake/service/json/RMScores;
+ 
+     iget p0, p0, Lcom/samsung/android/singletake/service/json/RMScores;->exposureScore:F
+@@ -1220,6 +1237,10 @@
+     return v1
+ 
+     :cond_1
++    iget-object v0, p0, Lcom/samsung/android/singletake/service/json/FrameInfo;->rmScores:Lcom/samsung/android/singletake/service/json/RMScores;
++
++    if-eqz v0, :cond_2
++
+     iget-object p0, p0, Lcom/samsung/android/singletake/service/json/FrameInfo;->rmScores:Lcom/samsung/android/singletake/service/json/RMScores;
+ 
+     iget p0, p0, Lcom/samsung/android/singletake/service/json/RMScores;->clarityScore:F
+diff --git a/smali/Z0/l.smali b/smali/Z0/l.smali
+--- a/smali/Z0/l.smali
++++ b/smali/Z0/l.smali
+@@ -1060,8 +1060,16 @@
+     :cond_13
+     iget-object v1, v0, Lcom/samsung/android/singletake/service/json/FrameInfo;->rmScores:Lcom/samsung/android/singletake/service/json/RMScores;
+ 
++    if-eqz v1, :cond_no_blink_1
++
+     iget-wide v1, v1, Lcom/samsung/android/singletake/service/json/RMScores;->blinkStatus:J
+ 
++    goto :goto_blink_1
++
++    :cond_no_blink_1
++    const-wide/16 v1, 0x0
++
++    :goto_blink_1
+     const-wide/16 v4, 0x0
+ 
+     cmp-long v1, v1, v4
+@@ -1093,7 +1101,16 @@
+ 
+     iget-object v0, v0, Lcom/samsung/android/singletake/service/json/FrameInfo;->rmScores:Lcom/samsung/android/singletake/service/json/RMScores;
+ 
++    if-eqz v0, :cond_no_blink_2
++
+     iget-wide v2, v0, Lcom/samsung/android/singletake/service/json/RMScores;->blinkStatus:J
++
++    goto :goto_blink_2
++
++    :cond_no_blink_2
++    const-wide/16 v2, 0x0
++
++    :goto_blink_2
+ 
+     invoke-virtual {v1, v2, v3}, Ljava/lang/StringBuilder;->append(J)Ljava/lang/StringBuilder;
+ 
+@@ -1388,8 +1405,16 @@
+     :cond_b
+     iget-object v2, v2, Lcom/samsung/android/singletake/service/json/FrameInfo;->rmScores:Lcom/samsung/android/singletake/service/json/RMScores;
+ 
++    if-eqz v2, :cond_no_blink_3
++
+     iget-wide v3, v2, Lcom/samsung/android/singletake/service/json/RMScores;->blinkStatus:J
+ 
++    goto :goto_blink_3
++
++    :cond_no_blink_3
++    const-wide/16 v3, 0x0
++
++    :goto_blink_3
+     const-wide/16 v27, 0x0
+ 
+     cmp-long v2, v3, v27

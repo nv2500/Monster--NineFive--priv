@@ -1,0 +1,4 @@
+# The S947B donor uses a 64-bit-only Zygote runtime.
+ro.product.cpu.abilist=arm64-v8a
+ro.product.cpu.abilist64=arm64-v8a
+ro.product.cpu.abilist32=

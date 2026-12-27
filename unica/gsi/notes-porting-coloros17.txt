@@ -1,0 +1,114 @@
+./scripts/internal/apply_modules.sh unica/gsi-mods/
+
+ColorOS 17 Global -> r9s CN build overlay
+
+- The normal r9s build applies unica/gsi modules when the Global source tree exists.
+- Overlay system, my_product, and my_region from the Global tree; retain CN-only files.
+- Use checksum-verified rsync with progress output for the overlay, then install the
+  prepared metadata directly to avoid a second full per-path metadata scan.
+- Keep the CN my_stock tree. Replacing it too would grow the estimated system image
+  from 8.32 GiB to 12.98 GiB, above the 10.64 GiB super partition group limit.
+- Keep the target's 29.0/30.0 SELinux mappings; the Global tree provides 31.0+.
+- Remove QPerformance, QXPerformance, and UxPerformance framework artifacts.
+- Keep ADB authentication enabled; the insecure ro.adb.secure=0, ro.secure=0, and
+  ro.debuggable=1 settings below are not applied by the conversion module.
+
+Experimental Global-base prototype (opt-in):
+- Run with `COLOROS17_GLOBAL_BASE=true ./scripts/make_rom.sh --force`.
+- Assumes `out/target/r9s/work_dir/system` already contains the Global system;
+  the patch edits that tree directly and does not replace or stage it.
+- Imports the CN 29.0/30.0 system SELinux mapping files from
+  `out/fw/SM-S741B_XXX/system` with `ADD_TO_WORK_DIR`; target system_ext mappings
+  and the r9s VINTF matrix are packaged under
+  `unica/gsi-prototypes/coloros17_global_base`.
+- `ADD_TO_WORK_DIR` generates the required fs_config and file_context entries.
+- Selects the project-wide EROFS setting for OS image generation and fstab
+  entries. The EROFS setting affects all built OS partition images, not just
+  system; partition fit and boot compatibility still need device testing.
+- This is a build experiment; successful image creation does not establish that it
+  boots or that all target-specific behavior is compatible.
+
+system/system
+
+build.prop
+```
+media.settings.xml=/vendor/etc/media_profiles_V1_0.xml
+
+# disable setup wizard
+ro.setupwizard.mode=DISABLED
+ro.setupwizard.wifi_required=false
+
+# Force ADB
+persist.sys.usb.config=adb,mtp
+ro.adb.secure=0
+ro.secure=0
+ro.debuggable=1
+```
+
+system/my_product
+
+build.prop
+```
+persist.sys.renderengine.retry=0
+```
+
+~/Documents/github/MonsterROM/out/fw/SM-S741B_EUX/system-r9s-coloros17/system/etc/init/
+~/Documents/github/MonsterROM/unica/gsi/missing/system/etc/init/
+
+cp ~/Documents/github/MonsterROM/out/fw/SM-S741B_EUX/system-r9s-coloros17/system/etc/init/zz_bootlog.rc ~/Documents/github/MonsterROM/unica/gsi/missing/system/etc/init
+
+--------------------------------------------
+# need to remove
+boot-UxPerformance.vdex	Only Right	Binary			09/12/2026 10:21 AM	framework
+UxPerformance.jar	Only Right	Binary			09/12/2026 10:21 AM	framework
+boot-UxPerformance.vdex.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework
+QPerformance.jar.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework
+QXPerformance.jar	Only Right	Binary			09/12/2026 10:21 AM	framework
+UxPerformance.jar.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework
+QXPerformance.jar.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework
+boot-QPerformance.vdex	Only Right	Binary			09/12/2026 10:21 AM	framework
+boot-QPerformance.vdex.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework
+QPerformance.jar	Only Right	Binary			09/12/2026 10:21 AM	framework
+boot-UxPerformance.oat	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-UxPerformance.vdex	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-UxPerformance.vdex.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-UxPerformance.art.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-UxPerformance.art	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-QPerformance.art.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-QPerformance.art	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-QPerformance.oat	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-QPerformance.vdex	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-QPerformance.oat.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-UxPerformance.oat.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-QPerformance.vdex.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm64
+boot-UxPerformance.oat	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-UxPerformance.vdex	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-UxPerformance.vdex.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-UxPerformance.art.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-UxPerformance.art	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-QPerformance.art.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-QPerformance.art	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-QPerformance.oat	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-QPerformance.vdex	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-QPerformance.oat.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-UxPerformance.oat.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-QPerformance.vdex.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/arm
+boot-UxPerformance.oat	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-UxPerformance.vdex	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-UxPerformance.vdex.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-UxPerformance.art.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-UxPerformance.art	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-QPerformance.art.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-QPerformance.art	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-QPerformance.oat	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-QPerformance.vdex	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-QPerformance.oat.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-UxPerformance.oat.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+boot-QPerformance.vdex.fsv_meta	Only Right	Binary			09/12/2026 10:21 AM	framework/oplus/arm64
+
+##### need to add
+# system/etc/selinux/mapping/30.0.cil
+30.0.cil	Only Right	Text	+2215		09/12/2026 10:21 AM	mapping
+30.0.compat.cil	Only Right	Text	+36		09/12/2026 10:21 AM	mapping
+29.0.compat.cil	Only Right	Text	+32		09/12/2026 10:21 AM	mapping
+29.0.cil	Only Right	Text	+2007		09/12/2026 10:21 AM	mapping

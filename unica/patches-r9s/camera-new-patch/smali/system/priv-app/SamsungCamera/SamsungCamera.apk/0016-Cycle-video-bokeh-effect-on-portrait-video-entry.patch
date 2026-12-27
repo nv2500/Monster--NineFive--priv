@@ -1,0 +1,163 @@
+Subject: [PATCH] Cycle video bokeh effect once on portrait video entry
+
+Camera 17.5.02.1 (SM-S947B) portrait-video preview is solid green
+on entry (back and front) until the user switches the bokeh
+effect away and back (portraitvideo logs). Staging the effect keys
+at registration (0014) and on entering PREVIEWING (0015) does not
+fix it: the HAL/maker bokeh pipeline only reconfigures correctly
+when the effect-type setting actually changes while repeating
+requests are flowing.
+
+Replicate the manual workaround programmatically, but delayed so
+the HAL DepthBokehVideo plugin is fully initialized first (an
+immediate switch at PREVIEWING entry races plugin init and
+segfaults the camera provider in DepthBokehVideoPlugin
+process_plugin memcpy to a null output buffer): on entering
+PREVIEWING, if the current video bokeh effect is Blur (0),
+schedule a switch to Big Circle (2) at +800ms and back to Blur
+at +1400ms through the normal settings path (fires all listeners
+exactly like user taps; new fc/bokehcycle runnable, exceptions
+swallowed if the engine was torn down in the meantime). Other
+starting effects are left untouched. Java/Smali only; stock r9s
+Camera HAL untouched. Cosmetic preview workaround; recorded
+portrait video is unaffected.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info). Depends on 0015.
+
+---
+diff --git a/smali/fc/g0.smali b/smali/fc/g0.smali
+--- a/smali/fc/g0.smali
++++ b/smali/fc/g0.smali
+@@ -4971,7 +4971,7 @@
+ .end method
+ 
+ .method public final h(Lpc/z0;)V
+-    .locals 3
++    .locals 6
+ 
+     new-instance v0, Ljava/lang/StringBuilder;
+ 
+@@ -5022,6 +5022,62 @@
+     const/4 v2, 0x0
+ 
+     invoke-virtual {v0, v2, v1}, Lfc/a0;->g(Lkc/p;Lpc/c0;)V
++
++    iget-object v0, p0, Lfc/g0;->w:Ldd/l0;
++
++    check-cast v0, Lwg/j;
++
++    sget-object v1, Ldd/h0;->VIDEO_BOKEH_EFFECT_TYPE:Ldd/h0;
++
++    invoke-virtual {v0, v1}, Lwg/j;->e(Ldd/h0;)I
++
++    move-result v1
++
++    if-nez v1, :cond_0
++
++    invoke-virtual {v0}, Lwg/j;->h()I
++
++    move-result v1
++
++    const/4 v2, 0x1
++
++    if-ne v1, v2, :cond_1
++
++    sget-object v1, Ldd/h0;->FRONT_VIDEO_BOKEH_EFFECT_TYPE:Ldd/h0;
++
++    goto :goto_0
++
++    :cond_1
++    sget-object v1, Ldd/h0;->BACK_VIDEO_BOKEH_EFFECT_TYPE:Ldd/h0;
++
++    :goto_0
++    new-instance v3, Lfc/bokehcycle;
++
++    const/4 v4, 0x2
++
++    invoke-direct {v3, v0, v1, v4}, Lfc/bokehcycle;-><init>(Lwg/j;Ldd/h0;I)V
++
++    new-instance v2, Landroid/os/Handler;
++
++    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
++
++    move-result-object v4
++
++    invoke-direct {v2, v4}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
++
++    const-wide/16 v4, 0x320
++
++    invoke-virtual {v2, v3, v4, v5}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
++
++    new-instance v3, Lfc/bokehcycle;
++
++    const/4 v4, 0x0
++
++    invoke-direct {v3, v0, v1, v4}, Lfc/bokehcycle;-><init>(Lwg/j;Ldd/h0;I)V
++
++    const-wide/16 v4, 0x578
++
++    invoke-virtual {v2, v3, v4, v5}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+ 
+     :cond_0
+     return-void
+diff --git a/smali/fc/bokehcycle.smali b/smali/fc/bokehcycle.smali
+new file mode 100644
+--- /dev/null
++++ b/smali/fc/bokehcycle.smali
+@@ -0,0 +1,55 @@
++.class public Lfc/bokehcycle;
++.super Ljava/lang/Object;
++.source ""
++
++# interfaces
++.implements Ljava/lang/Runnable;
++
++
++# instance fields
++.field public final a:Lwg/j;
++
++.field public final b:Ldd/h0;
++
++.field public final c:I
++
++
++# direct methods
++.method public constructor <init>(Lwg/j;Ldd/h0;I)V
++    .locals 0
++
++    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
++
++    iput-object p1, p0, Lfc/bokehcycle;->a:Lwg/j;
++
++    iput-object p2, p0, Lfc/bokehcycle;->b:Ldd/h0;
++
++    iput p3, p0, Lfc/bokehcycle;->c:I
++
++    return-void
++.end method
++
++
++# virtual methods
++.method public final run()V
++    .locals 3
++
++    :try_start_0
++    iget-object v0, p0, Lfc/bokehcycle;->a:Lwg/j;
++
++    iget-object v1, p0, Lfc/bokehcycle;->b:Ldd/h0;
++
++    iget v2, p0, Lfc/bokehcycle;->c:I
++
++    invoke-virtual {v0, v1, v2}, Lwg/j;->Z(Ldd/h0;I)V
++
++    :try_end_0
++    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
++
++    return-void
++
++    :catch_0
++    move-exception v0
++
++    return-void
++.end method

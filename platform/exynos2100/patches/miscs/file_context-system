@@ -1,0 +1,4 @@
+/system/system u:object_r:system_file:s0
+/system/system/etc u:object_r:system_file:s0
+/system/system/etc/default-permissions u:object_r:system_file:s0
+/system/system/etc/default-permissions/default-permissions-com\.samsung\.android\.beaconmanager\.xml u:object_r:system_file:s0

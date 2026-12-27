@@ -1,0 +1,36 @@
+Subject: [PATCH] Hide natural-blur overlay view in portrait video
+
+Camera 17.5.02.1 (SM-S947B) NaturalBlurPresenter.b(true) shows the
+NaturalBlurRectView overlay in portrait video. On r9s the overlay
+renders solid green from mode entry (portraitvideo3.log 19:37:49)
+until the user cycles the effect away and back (~13s later), even
+with the registration churn removed (0011). The maker does not
+deliver natural-blur info during session startup on the r9s HAL
+(DEPTH_SURFACE disabled in the repeating config), so the visible
+overlay has no blurred content behind it. Hiding the overlay makes
+the raw HAL preview show through, exactly as it does while a
+non-blur effect is selected.
+
+Keep the NATURAL_BLUR_INFO callback registration and the AeAf
+tracking call unchanged, so recording-side bokeh processing is
+unaffected; only the preview overlay view is forced invisible
+(visibility 4 instead of 0). Java/Smali UI only; stock r9s Camera
+HAL untouched. Portrait video preview will show the un-blurred
+scene; recorded portrait video is unchanged.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali_classes3/xh/e.smali b/smali_classes3/xh/e.smali
+--- a/smali_classes3/xh/e.smali
++++ b/smali_classes3/xh/e.smali
+@@ -97,7 +97,7 @@
+ 
+     iget-object v0, v0, Lcc/y9;->a:Lcom/sec/android/app/camera/shootingmode/portrait/naturalblur/NaturalBlurRectView;
+ 
+-    const/4 v1, 0x0
++    const/4 v1, 0x4
+ 
+     invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
+ 

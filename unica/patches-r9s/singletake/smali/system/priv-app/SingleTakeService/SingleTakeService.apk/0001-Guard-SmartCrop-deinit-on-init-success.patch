@@ -1,0 +1,36 @@
+Subject: [PATCH] Guard SmartCrop native deinit on init success
+
+Camera 17.5 SingleTakeService crashes natively in
+EngineSalientSmartCrop_deinitSalientSmartCrop on r9s (singletake
+tombstones, 2026-12-22): the native side dereferences the
+fixSalObj global, which points to a destroyed object whenever
+initSalientSmartCrop failed (JNI init destroys the object on
+failure without clearing the global) or deinit already ran via
+d(). k() calls the native deinit unconditionally, unlike d()
+which checks the init-success flag (field b).
+
+Only call deinitSalientSmartCrop() from k() when b is true,
+mirroring d(). Java/Smali only; complements the r9s libfixsal/
+smartCrop-jni lib swap in customize.sh.
+
+Target: SingleTakeService (SM-S947B) as decoded by the project
+build (scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/com/samsung/android/singletake/service/stc/engines/EngineSalientSmartCrop.smali b/smali/com/samsung/android/singletake/service/stc/engines/EngineSalientSmartCrop.smali
+--- a/smali/com/samsung/android/singletake/service/stc/engines/EngineSalientSmartCrop.smali
++++ b/smali/com/samsung/android/singletake/service/stc/engines/EngineSalientSmartCrop.smali
+@@ -692,8 +692,13 @@
+ 
+     if-nez v0, :cond_0
+ 
++    iget-boolean v0, p0, Lcom/samsung/android/singletake/service/stc/engines/EngineSalientSmartCrop;->b:Z
++
++    if-eqz v0, :cond_1
++
+     invoke-static {}, Lcom/samsung/android/singletake/service/stc/engines/EngineSalientSmartCrop;->deinitSalientSmartCrop()Z
+ 
++    :cond_1
+     :cond_0
+     const/4 v0, 0x0
+ 

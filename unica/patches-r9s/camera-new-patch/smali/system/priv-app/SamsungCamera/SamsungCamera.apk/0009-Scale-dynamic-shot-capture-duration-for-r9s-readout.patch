@@ -1,0 +1,77 @@
+Subject: [PATCH] Scale dynamic-shot capture duration for r9s readout time
+
+Camera 17.5.02.1 (SM-S947B) forwards the HAL
+dynamicShotCaptureDuration array unchanged to the UI countdown
+(DynamicShotCaptureDurationCallbackForwarder). The r9s HAL
+reports exposure-sum milliseconds (e.g. [1000] for a 5-frame
+LLHDR merge, [1350] for a 12-frame SUPER_NIGHT_HANDHELD burst),
+but actual frame collection on Exynos 2100 takes ~310ms per
+RAW frame due to sensor readout/ISP pipeline latency, roughly
+2-3x the exposure time (nightmode.log 22:43:54-22:44:02). The
+UI countdown therefore finishes long before collection and
+post-processing complete, leaving the processing spinner
+visible for seconds with no countdown running.
+
+Scale the forwarded duration values by 2 on a copy of the array
+(the n1() dedup cache keeps the raw HAL values). Cosmetic only:
+capture frame counts, merging and saving are unchanged.
+The S26 HAL reports wall-clock durations already, but those
+devices are not targets of this ROM; factor 2 matches r9s
+observed collection intervals.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/com/samsung/android/camera/core2/callback/forwarder/DynamicShotCaptureDurationCallbackForwarder.smali b/smali/com/samsung/android/camera/core2/callback/forwarder/DynamicShotCaptureDurationCallbackForwarder.smali
+--- a/smali/com/samsung/android/camera/core2/callback/forwarder/DynamicShotCaptureDurationCallbackForwarder.smali
++++ b/smali/com/samsung/android/camera/core2/callback/forwarder/DynamicShotCaptureDurationCallbackForwarder.smali
+@@ -23,8 +23,47 @@
+ 
+ # virtual methods
+ .method public final X0(Ljava/lang/Long;[Ljava/lang/Integer;Lcom/samsung/android/camera/core2/CamDevice;)V
+-    .locals 6
++    .locals 9
+ 
++    if-eqz p2, :cond_0
++
++    array-length v6, p2
++
++    invoke-static {p2, v6}, Ljava/util/Arrays;->copyOf([Ljava/lang/Object;I)[Ljava/lang/Object;
++
++    move-result-object v7
++
++    check-cast v7, [Ljava/lang/Integer;
++
++    const/4 v8, 0x0
++
++    :loop_0
++    if-ge v8, v6, :cond_1
++
++    aget-object v0, v7, v8
++
++    invoke-virtual {v0}, Ljava/lang/Integer;->intValue()I
++
++    move-result v0
++
++    const/4 v1, 0x2
++
++    mul-int/2addr v0, v1
++
++    invoke-static {v0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
++
++    move-result-object v0
++
++    aput-object v0, v7, v8
++
++    add-int/lit8 v8, v8, 0x1
++
++    goto :loop_0
++
++    :cond_1
++    move-object p2, v7
++
++    :cond_0
+     new-instance v0, Lcom/samsung/android/camera/core2/callback/forwarder/a;
+ 
+     const/4 v5, 0x5

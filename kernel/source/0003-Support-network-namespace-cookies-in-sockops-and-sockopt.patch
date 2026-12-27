@@ -1,0 +1,68 @@
+Subject: [PATCH] bpf: support netns cookies in sockops and sockopt programs
+
+Expose the existing net namespace cookie helper to sockops programs and
+provide the same helper to cgroup sockopt programs.
+
+diff --git a/net/core/filter.c b/net/core/filter.c
+--- a/net/core/filter.c
++++ b/net/core/filter.c
+@@ -4721,8 +4721,20 @@
+ static const struct bpf_func_proto bpf_get_netns_cookie_sock_addr_proto = {
+ 	.func		= bpf_get_netns_cookie_sock_addr,
+ 	.gpl_only	= false,
+ 	.ret_type	= RET_INTEGER,
+ 	.arg1_type	= ARG_PTR_TO_CTX_OR_NULL,
+ };
+ 
++BPF_CALL_1(bpf_get_netns_cookie_sock_ops, struct bpf_sock_ops_kern *, ctx)
++{
++	return __bpf_get_netns_cookie(ctx ? ctx->sk : NULL);
++}
++
++static const struct bpf_func_proto bpf_get_netns_cookie_sock_ops_proto = {
++	.func		= bpf_get_netns_cookie_sock_ops,
++	.gpl_only	= false,
++	.ret_type	= RET_INTEGER,
++	.arg1_type	= ARG_PTR_TO_CTX_OR_NULL,
++};
++
+ BPF_CALL_1(bpf_get_socket_uid, struct sk_buff *, skb)
+@@ -7356,4 +7368,6 @@
+ 	case BPF_FUNC_sock_hash_update:
+ 		return &bpf_sock_hash_update_proto;
++	case BPF_FUNC_get_netns_cookie:
++		return &bpf_get_netns_cookie_sock_ops_proto;
+ 	case BPF_FUNC_get_socket_cookie:
+ 		return &bpf_get_socket_cookie_sock_ops_proto;
+diff --git a/kernel/bpf/cgroup.c b/kernel/bpf/cgroup.c
+--- a/kernel/bpf/cgroup.c
++++ b/kernel/bpf/cgroup.c
+@@ -1815,6 +1815,22 @@
+ const struct bpf_prog_ops cg_sysctl_prog_ops = {
+ };
+ 
++#ifdef CONFIG_NET
++BPF_CALL_1(bpf_get_netns_cookie_sockopt, struct bpf_sockopt_kern *, ctx)
++{
++	const struct net *net = ctx && ctx->sk ? sock_net(ctx->sk) : &init_net;
++
++	return atomic64_read(&net->net_cookie);
++}
++
++static const struct bpf_func_proto bpf_get_netns_cookie_sockopt_proto = {
++	.func		= bpf_get_netns_cookie_sockopt,
++	.gpl_only	= false,
++	.ret_type	= RET_INTEGER,
++	.arg1_type	= ARG_PTR_TO_CTX_OR_NULL,
++};
++#endif
++
+ static const struct bpf_func_proto *
+ cg_sockopt_func_proto(enum bpf_func_id func_id, const struct bpf_prog *prog)
+ {
+@@ -1822,3 +1838,5 @@
+ #ifdef CONFIG_NET
++	case BPF_FUNC_get_netns_cookie:
++		return &bpf_get_netns_cookie_sockopt_proto;
+ 	case BPF_FUNC_sk_storage_get:
+ 		return &bpf_sk_storage_get_proto;

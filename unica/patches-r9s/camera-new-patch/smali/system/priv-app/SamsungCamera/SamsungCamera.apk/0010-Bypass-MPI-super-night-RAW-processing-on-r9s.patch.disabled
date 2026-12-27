@@ -1,0 +1,55 @@
+Subject: [PATCH] Bypass MPI super-night RAW processing on r9s
+
+Camera 17.5.02.1 (SM-S947B) MpiSuperNightNode.processPictureRaw()
+segfaults intermittently on r9s (tombstone_18, 2026-12-21):
+SIGSEGV null read in libSwIsp_core DLISP_process <-
+libSwIsp_wrapper_v1 processSWISP <- libAIQSolution_MPI
+AiqWrapper::Process <- libnode-jni MpiSuperNightNativeNode <-
+MpiSuperNightNode.makeSuperNight/processPictureRaw.
+
+The 17.5 libnode-jni builds the MPI input (BufferData/swISPMeta)
+for a newer MPI/SwIsp generation than the r9s vendor libraries
+provide; depending on frame metadata a pointer field arrives
+null in libSwIsp_core and crashes the whole app process on
+PostProcessThread. Hard to reproduce: the same path completed
+successfully in earlier tests.
+
+Take the existing graceful aborted path immediately: report
+handleErrorCallback(Integer.MIN_VALUE) and return null for every
+RAW frame, so no native MPI processing runs. The maker still
+saves the HAL draft JPEG; night RAW captures degrade to a
+single-frame result instead of crashing the app. The YUV
+(LLHDR) super-night path is unchanged. Java/Smali only; stock
+r9s Camera HAL untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/com/samsung/android/camera/core2/node/superNight/mpi/v2/MpiSuperNightNode.smali b/smali/com/samsung/android/camera/core2/node/superNight/mpi/v2/MpiSuperNightNode.smali
+--- a/smali/com/samsung/android/camera/core2/node/superNight/mpi/v2/MpiSuperNightNode.smali
++++ b/smali/com/samsung/android/camera/core2/node/superNight/mpi/v2/MpiSuperNightNode.smali
+@@ -2480,6 +2480,14 @@
+     monitor-enter p0
+ 
+     :try_start_0
++    const/high16 v0, -0x80000000
++
++    invoke-virtual {p0, v0, p2}, Lcom/samsung/android/camera/core2/node/MultiFrameNodeBase;->handleErrorCallback(ILcom/samsung/android/camera/core2/container/ExtraBundle;)V
++
++    const/4 v1, 0x0
++
++    goto :goto_2
++
+     const-string v1, "V2/MpiSuperNightNode"
+ 
+     new-instance v2, Ljava/lang/StringBuilder;
+@@ -2517,6 +2525,8 @@
+     const/high16 p1, -0x80000000
+ 
+     invoke-virtual {p0, p1, p2}, Lcom/samsung/android/camera/core2/node/MultiFrameNodeBase;->handleErrorCallback(ILcom/samsung/android/camera/core2/container/ExtraBundle;)V
++
++    :goto_2
+     :try_end_0
+     .catchall {:try_start_0 .. :try_end_0} :catchall_0
+ 

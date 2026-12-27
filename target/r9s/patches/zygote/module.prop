@@ -1,0 +1,4 @@
+id=zygote
+name=Galaxy S21 FE 64-bit runtime compatibility
+author=MonsterROM
+description=Aligns r9s ABI properties with the S947B One UI 9.5 donor and preloads CrossDevicePolicies.

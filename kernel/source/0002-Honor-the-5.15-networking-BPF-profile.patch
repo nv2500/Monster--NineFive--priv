@@ -1,0 +1,14 @@
+Subject: [PATCH] bpf: set networking compatibility release to 5.15.206
+
+The selected 5.15 compatibility profile currently reports 5.15.200 to
+networking BPF userspace. Report the 5.15.206 ABI revision instead while
+preserving the existing process and privilege checks.
+
+diff --git a/kernel/sys.c b/kernel/sys.c
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -1273,3 +1273,3 @@
+ #elif defined(CONFIG_FAKE_UNAME_5_15)
+-			strcpy(tmp.release, "5.15.200");
++			strscpy(tmp.release, "5.15.206", sizeof(tmp.release));
+ #elif defined(CONFIG_FAKE_UNAME_6_1)

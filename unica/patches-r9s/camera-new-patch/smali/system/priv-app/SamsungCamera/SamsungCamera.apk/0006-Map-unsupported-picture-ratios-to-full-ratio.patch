@@ -1,0 +1,54 @@
+Subject: [PATCH] Map unsupported picture ratios to the full-ratio bucket
+
+Camera 17.5.02.1 (SM-S947B) ui/d.Y() buckets picture ratios into
+4:3 (0), 16:9 (1), 1:1 (2) and full/other (3), but throws
+IllegalArgumentException for every other dd.b value:
+RATIO_21x9 (1), RATIO_CIF (10), RATIO_21DOT2x9 (11),
+RATIO_24DOT8x9 (12) and RATIO_32x9 (13).
+On r9s the Exynos 2100 HAL advertises ultra-wide camcorder/preview
+sizes (e.g. 1920x808, 2560x1080) classified as RATIO_21DOT2x9, and
+the stock r9s camera-feature.xml still declares 21:9 capture sizes,
+so a 21.2:9 resolution reaching CamSettingBackgroundHandlerThread
+crashes SamsungCamera at startup (17.5.02.1, ui.d.Y/X stack).
+ui/d.a0() already handles these ratios for representative preview
+sizes.
+
+Return the full-ratio bucket (3) instead of throwing, matching
+a0() and preventing the crash for any unsupported ratio. This is
+a Java/Smali categorisation only; the stock r9s Camera HAL and
+libexynoscamera3 are untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh, smali/ui/d.smali, no .line directives).
+
+---
+diff --git a/smali/ui/d.smali b/smali/ui/d.smali
+--- a/smali/ui/d.smali
++++ b/smali/ui/d.smali
+@@ -5789,23 +5789,9 @@
+ 
+     packed-switch v0, :pswitch_data_0
+ 
+-    new-instance v0, Ljava/lang/IllegalArgumentException;
+-
+-    new-instance v1, Ljava/lang/StringBuilder;
+-
+-    const-string v2, "not supported picture ratio : "
+-
+-    invoke-direct {v1, v2}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+-
+-    invoke-virtual {v1, p0}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+-
+-    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+-
+-    move-result-object p0
+-
+-    invoke-direct {v0, p0}, Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/String;)V
+-
+-    throw v0
++    const/4 p0, 0x3
++
++    return p0
+ 
+     :pswitch_0
+     const/4 p0, 0x1

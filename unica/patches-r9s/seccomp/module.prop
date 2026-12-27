@@ -1,0 +1,4 @@
+id=seccomp
+name=Seccomp policy fixes
+author=salvogiangri
+description=Allows openat2 in crash_dump seccomp policy for r9s kernel.

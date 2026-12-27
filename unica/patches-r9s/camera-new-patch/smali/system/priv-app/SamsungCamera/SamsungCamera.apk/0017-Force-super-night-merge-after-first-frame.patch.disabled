@@ -1,0 +1,41 @@
+Subject: [PATCH] Force MPI super-night merge after first RAW frame
+
+Camera 17.5.02.1 (SM-S947B) MpiSuperNightNode.processPictureRaw()
+only calls makeSuperNight() when isMaxInputCount() is true;
+otherwise it accumulates frames and waits for the maker's null
+terminator (processIncompleteMerge). On r9s the HAL delivers
+SINGLE-mode frames (dsCondition=0xCF from result metadata) and
+the end-of-sequence signal never arrives, so processing stalls
+after the draft temp JPEG is written: no final file, and Gallery
+spins forever on the pending MediaStore entry.
+
+Force the merge after the first successfully processed frame
+by replacing the isMaxInputCount() check with a constant true.
+Multi-frame stacking is lost (single delivered frame on r9s
+anyway); MPI still runs its merge/tone pipeline on that frame.
+Pair with the libSwIsp_core cave patch from
+unica/ll/camera-new-patch/customize.sh, which makes a failed
+Snap session bail out of DLISP_process gracefully instead of
+crashing. If this patch is not wanted, disable it and re-enable
+0010 (full RAW bypass to HAL draft) instead. Java/Smali only;
+stock r9s Camera HAL untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/com/samsung/android/camera/core2/node/superNight/mpi/v2/MpiSuperNightNode.smali b/smali/com/samsung/android/camera/core2/node/superNight/mpi/v2/MpiSuperNightNode.smali
+index 0180f056..024b8203 100644
+--- a/smali/com/samsung/android/camera/core2/node/superNight/mpi/v2/MpiSuperNightNode.smali
++++ b/smali/com/samsung/android/camera/core2/node/superNight/mpi/v2/MpiSuperNightNode.smali
+@@ -2593,9 +2593,7 @@
+     :cond_2
+     :goto_0
+     :try_start_2
+-    invoke-virtual {p0}, Lcom/samsung/android/camera/core2/node/MultiFrameNodeBase;->isMaxInputCount()Z
+-
+-    move-result p1
++    const/4 p1, 0x1
+ 
+     if-eqz p1, :cond_3
+ 

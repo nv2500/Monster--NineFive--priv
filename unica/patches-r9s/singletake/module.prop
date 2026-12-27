@@ -1,0 +1,4 @@
+id=singletake
+name=SingleTakeService patches
+author=salvogiangri
+description=Applies SingleTakeService-specific patches in work dir.

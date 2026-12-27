@@ -1,0 +1,35 @@
+Subject: [PATCH] Do not disable natural blur on lens/resolution/HLG changes
+
+Camera 17.5.02.1 (SM-S947B) NaturalBlurPresenter.i0() unconditionally
+calls b(false) (disable natural blur: unregister callback, hide
+view) when BACK_CAMERA_VIDEO_BOKEH_LENS_TYPE,
+BACK/FRONT_CAMCORDER_PORTRAIT_VIDEO_RESOLUTION or HLG_INDICATOR
+change. During portrait video mode entry on r9s those settings are
+applied (lens type / portrait camcorder resolution defaults),
+producing enableNaturalBlur true -> false x3 -> true churn within
+~200ms while the BokehVideoMaker session is still configuring.
+The final re-register races session startup and is lost, leaving
+the NaturalBlurView visible with no blur info behind it: solid
+green preview until the user cycles the effect away and back,
+which re-registers cleanly (portraitvideo2.log 18:56:12 vs 18:56:24).
+
+Make the lens/resolution/HLG cases no-ops. The effect-type cases
+(1/2) still enable/disable natural blur on actual effect changes.
+Java/Smali UI-flow only; stock r9s Camera HAL untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali_classes3/xh/e.smali b/smali_classes3/xh/e.smali
+--- a/smali_classes3/xh/e.smali
++++ b/smali_classes3/xh/e.smali
+@@ -253,8 +253,6 @@
+     goto :goto_0
+ 
+     :pswitch_0
+-    invoke-virtual {p0, v0}, Lxh/e;->b(Z)V
+-
+     return-void
+ 
+     :pswitch_1

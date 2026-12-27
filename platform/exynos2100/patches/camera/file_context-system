@@ -1,0 +1,6 @@
+/system u:object_r:system_file:s0
+/system/lib64 u:object_r:system_lib_file:s0
+/system/lib64/libImageTagger\.camera\.samsung\.so u:object_r:system_lib_file:s0
+/system/lib64/libobjectcapture\.arcsoft\.so u:object_r:system_lib_file:s0
+/system/lib64/libobjectcapture_jni\.arcsoft\.so u:object_r:system_lib_file:s0
+/system/lib64/libSmartScan\.camera\.samsung\.so u:object_r:system_lib_file:s0

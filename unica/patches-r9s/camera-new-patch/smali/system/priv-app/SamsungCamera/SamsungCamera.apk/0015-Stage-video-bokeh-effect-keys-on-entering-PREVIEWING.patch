@@ -1,0 +1,63 @@
+Subject: [PATCH] Stage video bokeh effect keys on entering PREVIEWING
+
+Camera 17.5.02.1 (SM-S947B) BokehEffectController only stages the
+video bokeh effect type/level (MakerPublicKey.G) into maker public
+settings from its settings-change listener. No effect-type change
+event fires at portrait-video mode entry (the persisted value is
+already current), and staging at engine registration time (0014)
+targets the previous maker's settings map, which is discarded
+when BokehVideoMaker is created for the mode. The first session
+therefore runs with default {0,0} effect parameters and the HAL
+bokeh pipeline outputs solid green preview frames until the user
+cycles the effect, which finally stages the key (portraitvideo
+logs, back and front cameras).
+
+Call updateVideoBokehEffectLevel() (fc/a0.g) on every transition
+of the common engine into PREVIEWING, null-guarded on the camera
+capability lookup. At that point the capability is available and
+the current maker's public settings are live, so the correct
+{type, level} is staged before the first repeating requests are
+built. The method itself returns early when VIDEO_BOKEH is
+unsupported, so other modes are unaffected. Java/Smali only;
+stock r9s Camera HAL untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/fc/g0.smali b/smali/fc/g0.smali
+--- a/smali/fc/g0.smali
++++ b/smali/fc/g0.smali
+@@ -4971,7 +4971,7 @@
+ .end method
+ 
+ .method public final h(Lpc/z0;)V
+-    .locals 2
++    .locals 3
+ 
+     new-instance v0, Ljava/lang/StringBuilder;
+ 
+@@ -5007,6 +5007,23 @@
+ 
+     iput-object p1, p0, Lfc/g0;->B:Lpc/z0;
+ 
++    sget-object v0, Lpc/z0;->PREVIEWING:Lpc/z0;
++
++    if-eq p1, v0, :cond_0
++
++    iget-object v0, p0, Lfc/g0;->l:Lfc/a0;
++
++    invoke-virtual {p0}, Lfc/g0;->t()Lpc/c0;
++
++    move-result-object v1
++
++    if-eqz v1, :cond_0
++
++    const/4 v2, 0x0
++
++    invoke-virtual {v0, v2, v1}, Lfc/a0;->g(Lkc/p;Lpc/c0;)V
++
++    :cond_0
+     return-void
+ .end method
+ 

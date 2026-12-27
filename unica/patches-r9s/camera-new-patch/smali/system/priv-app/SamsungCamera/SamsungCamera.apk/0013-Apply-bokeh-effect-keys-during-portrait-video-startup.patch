@@ -1,0 +1,57 @@
+Subject: [PATCH] Apply bokeh effect keys during portrait video startup
+
+Camera 17.5.02.1 (SM-S947B) BokehEffectController.i0() drops all
+camera-setting changes unless the engine state is already
+PREVIEWING. At portrait-video mode entry the effect-type / lens /
+resolution settings are applied while the engine is CONNECTED /
+PREVIEW_STARTING (session still configuring), so
+updateVideoBokehEffectLevel() never runs and MakerPublicKey.G
+(bokeh effect type+level) is never staged for the first session.
+The HAL bokeh pipeline then starts with default/invalid effect
+parameters and the preview is solid green until the user changes
+the effect, which re-fires the listener in PREVIEWING state
+(portraitvideo4.log: green from entry, fixed by cycling effect
+on both back and front cameras).
+
+Also accept CONNECTED and PREVIEW_STARTING states in i0(), where
+the camera capability is already available and staging maker
+public keys is safe. Java/Smali only; stock r9s HAL untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/fc/a0.smali b/smali/fc/a0.smali
+--- a/smali/fc/a0.smali
++++ b/smali/fc/a0.smali
+@@ -1086,6 +1086,30 @@
+ 
+     if-nez p1, :cond_0
+ 
++    sget-object p1, Lpc/z0;->PREVIEW_STARTING:Lpc/z0;
++
++    iget-object v0, p0, Lfc/a0;->a:Lfc/g0;
++
++    iget-object v0, v0, Lfc/g0;->B:Lpc/z0;
++
++    invoke-virtual {v0, p1}, Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
++
++    move-result p1
++
++    if-nez p1, :cond_0
++
++    sget-object p1, Lpc/z0;->CONNECTED:Lpc/z0;
++
++    iget-object v0, p0, Lfc/a0;->a:Lfc/g0;
++
++    iget-object v0, v0, Lfc/g0;->B:Lpc/z0;
++
++    invoke-virtual {v0, p1}, Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
++
++    move-result p1
++
++    if-nez p1, :cond_0
++
+     return-void
+ 
+     :cond_0

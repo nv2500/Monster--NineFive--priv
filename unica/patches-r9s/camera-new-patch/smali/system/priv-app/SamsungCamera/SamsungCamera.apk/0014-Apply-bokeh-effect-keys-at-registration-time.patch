@@ -1,0 +1,46 @@
+Subject: [PATCH] Apply bokeh effect keys at registration time
+
+Camera 17.5.02.1 (SM-S947B) BokehEffectController only stages the
+video bokeh effect type/level (MakerPublicKey.G) into maker public
+settings from its settings-change listener. No change event fires
+at portrait-video mode entry when the persisted effect value is
+already current, so the first session starts with default/invalid
+effect parameters and the HAL bokeh pipeline outputs solid green
+preview frames until the user cycles the effect (portraitvideo
+logs: green at entry on both cameras, fixed by switching effect
+away and back; 0013's widened listener gate does not help because
+no setting change occurs at entry).
+
+Call updateVideoBokehEffectLevel() (fc/a0.g) once right after
+registering the settings listeners in Camera.D0(), null-guarded
+on the capability lookup, so the correct effect type/level is
+staged before the first portrait-video session is configured.
+Java/Smali only; stock r9s Camera HAL untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/com/sec/android/app/camera/Camera.smali b/smali/com/sec/android/app/camera/Camera.smali
+--- a/smali/com/sec/android/app/camera/Camera.smali
++++ b/smali/com/sec/android/app/camera/Camera.smali
+@@ -1890,6 +1890,19 @@
+ 
+     invoke-interface {v1, v4}, Ljava/util/Map;->forEach(Ljava/util/function/BiConsumer;)V
+ 
++    iget-object v1, v0, Lfc/a0;->a:Lfc/g0;
++
++    invoke-virtual {v1}, Lfc/g0;->t()Lpc/c0;
++
++    move-result-object v1
++
++    if-eqz v1, :cond_bokeh_init
++
++    const/4 v2, 0x0
++
++    invoke-virtual {v0, v2, v1}, Lfc/a0;->g(Lkc/p;Lpc/c0;)V
++
++    :cond_bokeh_init
+     iget-object v0, p0, Lfc/g0;->d:Llc/k;
+ 
+     iget-object v1, v0, Llc/k;->s:Llc/v;

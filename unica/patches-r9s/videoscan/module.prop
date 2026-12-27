@@ -1,0 +1,4 @@
+id=videoscan
+name=VideoScan MCA library fix
+author=salvogiangri
+description=Ships S26 libcontextanalyzer pair matching VideoScan 9.5 JNI API.
