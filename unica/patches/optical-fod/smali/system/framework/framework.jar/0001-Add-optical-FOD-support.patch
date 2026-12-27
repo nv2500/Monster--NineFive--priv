@@ -1,0 +1,63 @@
+Subject: [PATCH] Add optical FOD support (framework)
+
+The r9s fingerprint sensor is optical, but the S26+ framework maps
+the HIDL sensor to AIDL type 3 and reports Characteristics sensor
+type 3 (ultrasonic generation). Map HIDL type 2 to sensorType 3 in
+HidlFingerprintSensorConfig and report sensor type 2 from
+SemFingerprintManager$Characteristics, matching the optical donor
+behavior from the One UI 8.0 optical_fod patch.
+
+Target: SM-S947B (One UI 9.5 / SDK 37) as decoded by the project build
+(scripts/apktool.sh --no-debug-info). Ported from the One UI 8.0
+optical_fod patch set in unica/patches/product_feature/fingerprint/.
+Java/Smali only; stock r9s fingerprint HAL untouched.
+
+---
+diff --git a/smali_classes2/android/hardware/fingerprint/HidlFingerprintSensorConfig.smali b/smali_classes2/android/hardware/fingerprint/HidlFingerprintSensorConfig.smali
+--- a/smali_classes2/android/hardware/fingerprint/HidlFingerprintSensorConfig.smali
++++ b/smali_classes2/android/hardware/fingerprint/HidlFingerprintSensorConfig.smali
+@@ -74,7 +74,7 @@
+ .end method
+ 
+ .method private blacklist mapHidlToAidlSensorConfiguration(Landroid/content/Context;)V
+-    .locals 3
++    .locals 4
+ 
+     new-instance v0, Landroid/hardware/biometrics/common/CommonProps;
+ 
+@@ -146,11 +146,11 @@
+ 
+     const/4 v2, 0x2
+ 
++    const/4 v3, 0x3
++
+     if-eq v1, v2, :cond_2
+ 
+-    const/4 v2, 0x3
+-
+-    if-eq v1, v2, :cond_1
++    if-eq v1, v3, :cond_1
+ 
+     const/4 v0, 0x4
+ 
+@@ -169,7 +169,7 @@
+     goto :goto_0
+ 
+     :cond_2
+-    iput-byte v2, p0, Landroid/hardware/fingerprint/HidlFingerprintSensorConfig;->sensorType:B
++    iput-byte v3, p0, Landroid/hardware/fingerprint/HidlFingerprintSensorConfig;->sensorType:B
+ 
+     goto :goto_0
+ 
+diff --git a/smali_classes6/com/samsung/android/bio/fingerprint/SemFingerprintManager$Characteristics.smali b/smali_classes6/com/samsung/android/bio/fingerprint/SemFingerprintManager$Characteristics.smali
+--- a/smali_classes6/com/samsung/android/bio/fingerprint/SemFingerprintManager$Characteristics.smali
++++ b/smali_classes6/com/samsung/android/bio/fingerprint/SemFingerprintManager$Characteristics.smali
+@@ -96,7 +96,7 @@
+ .method public whitelist getSensorType()I
+     .locals 0
+ 
+-    const/4 p0, 0x3
++    const/4 p0, 0x2
+ 
+     return p0
+ .end method

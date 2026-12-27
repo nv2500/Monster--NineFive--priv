@@ -1,0 +1,4 @@
+id=optical-fod
+name=Optical FOD patches
+author=salvogiangri
+description=Applies optical in-display fingerprint patches (One UI 8.0 optical_fod ported to One UI 9.5).
