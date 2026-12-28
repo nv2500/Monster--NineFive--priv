@@ -15,6 +15,12 @@ always_finish_activities dev setting before enrollment.
   the sensor error dialog naming the disable_overlays (0x7f151201)
   setting, else fall through to the stock always_finish_activities
   check. Parcels are recycled on all paths; exceptions rethrown.
+  The inserted block uses only scratch v6-v9 and restores v4=0
+  (int) after recycling the reply parcel: downstream code at
+  :cond_1 expects v4=0 (getInt/getBooleanExtra defaults) and
+  v1="FpstRegisterTouchFingerprint" (log tag at :cond_3);
+  clobbering either fails ART verification (observed
+  VerifyError 2026-12-28 in the first version of this patch).
 
 Skipped from the 8.0 patch: the mAlwaysOn/desktop-standalone
 summary transplant (those preferences live in
@@ -127,11 +133,11 @@ diff --git a/smali_classes3/com/samsung/android/settings/biometrics/fingerprint/
  
  .field public mLockPatternUtils:Lcom/android/internal/widget/LockPatternUtils;
  
-@@ -632,47 +634,182 @@
+@@ -632,47 +634,184 @@
      :cond_0
      sget-boolean v0, Lcom/samsung/android/settings/biometrics/fingerprint/FingerprintSettingsUtils;->SUB_DISPLAY_IS_LARGE_SCREEN:Z
  
-+    const-string v1, "getShowSurfaceUpdates : "
++    const-string v8, "getShowSurfaceUpdates : "
 +
 +    invoke-static {}, Landroid/os/Parcel;->obtain()Landroid/os/Parcel;
 +
@@ -141,7 +147,7 @@ diff --git a/smali_classes3/com/samsung/android/settings/biometrics/fingerprint/
 +
 +    move-result-object v4
 +
-+    const/4 v5, 0x0
++    const/4 v9, 0x0
 +
 +    :try_start_0
 +    const-string v6, "SurfaceFlinger"
@@ -162,7 +168,7 @@ diff --git a/smali_classes3/com/samsung/android/settings/biometrics/fingerprint/
 +
 +    const/16 v7, 0x3f2
 +
-+    invoke-interface {v6, v7, v3, v4, v5}, Landroid/os/IBinder;->transact(ILandroid/os/Parcel;Landroid/os/Parcel;I)Z
++    invoke-interface {v6, v7, v3, v4, v9}, Landroid/os/IBinder;->transact(ILandroid/os/Parcel;Landroid/os/Parcel;I)Z
 +
 +    invoke-virtual {v4}, Landroid/os/Parcel;->readInt()I
 +
@@ -179,7 +185,7 @@ diff --git a/smali_classes3/com/samsung/android/settings/biometrics/fingerprint/
 +    goto :goto_sf_set
 +
 +    :cond_sf_zero
-+    move v6, v5
++    move v6, v9
 +
 +    :goto_sf_set
 +    iput-boolean v6, p0, Lcom/samsung/android/settings/biometrics/fingerprint/RegisterFingerprint;->mIsShowSurfaceUpdates:Z
@@ -212,7 +218,7 @@ diff --git a/smali_classes3/com/samsung/android/settings/biometrics/fingerprint/
 +
 +    new-instance v7, Ljava/lang/StringBuilder;
 +
-+    invoke-direct {v7, v1}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
++    invoke-direct {v7, v8}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
 +
 +    invoke-virtual {v7, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
 +
@@ -235,11 +241,13 @@ diff --git a/smali_classes3/com/samsung/android/settings/biometrics/fingerprint/
 +    invoke-virtual {v4}, Landroid/os/Parcel;->recycle()V
 +
 +    :cond_sf_rec2
-+    iget-boolean v1, p0, Lcom/samsung/android/settings/biometrics/fingerprint/RegisterFingerprint;->mIsShowSurfaceUpdates:Z
++    const/4 v4, 0x0
++
++    iget-boolean v8, p0, Lcom/samsung/android/settings/biometrics/fingerprint/RegisterFingerprint;->mIsShowSurfaceUpdates:Z
 +
 +    const v3, 0x7f15307e
 +
-+    if-eqz v1, :cond_sf_check
++    if-eqz v8, :cond_sf_check
 +
 +    invoke-virtual {p0}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
 +
@@ -272,15 +280,15 @@ diff --git a/smali_classes3/com/samsung/android/settings/biometrics/fingerprint/
 +    :cond_sf_check
      invoke-virtual {p0}, Landroid/app/Activity;->getContentResolver()Landroid/content/ContentResolver;
  
-+    move-result-object v1
++    move-result-object v8
 +
 +    const-string v6, "always_finish_activities"
 +
-+    invoke-static {v1, v6, v5}, Landroid/provider/Settings$Global;->getInt(Landroid/content/ContentResolver;Ljava/lang/String;I)I
++    invoke-static {v8, v6, v9}, Landroid/provider/Settings$Global;->getInt(Landroid/content/ContentResolver;Ljava/lang/String;I)I
 +
-+    move-result v1
++    move-result v8
 +
-+    if-eqz v1, :cond_1
++    if-eqz v8, :cond_1
 +
 +    invoke-virtual {p0}, Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
 +
