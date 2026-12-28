@@ -122,3 +122,42 @@ correct content) — ROM vendor image unaffected; drop the
 bind or reflash vendor to normalize. True Document Scan
 execution needs vendor SNAP/model work (newer SNAP service
 or .sni compiled for r9s SNAP).
+
+## #6 Optical FOD (unica/patches/optical-fod) — FIXED, device-verified
+Enroll UI showed but holding a finger on the circle did nothing
+(no illumination, no capture). Four stacked causes, fixed in the
+module patches (all apply build-style against project decodes):
+1. services 0002 (new): S26 SemUdfpsFodDispatcher passes
+   requestId 0; BiometricSchedulerOperation.isMatchingRequestId(0)
+   failed for the HIDL enroll client (requestId 2) ->
+   "onPointerDown received during client: null". Patch the
+   getCurrentClientIfMatches runnable: requestId 0 = current
+   client (cmp-long; branching on a long low half is a
+   VerifyError). Stock r9s passed the real requestId.
+2. framework 0001: map HIDL sensor type 2 -> sensorType 3
+   (isOpticalType) + Characteristics.getSensorType 3->2. Without
+   it BiometricSetting mIsOptical=false, brightness bundle unread
+   (B=0.0), mask stays dark.
+3. BiometricSetting 0002 (new): handleOnFodTouchDown queued the
+   light action until isEnabledHbm() (actual_mask_brightness!=0);
+   on this panel/SF combo actual stays 0 -> never queued action
+   ran. Bypass the gate (nop the pending branch).
+4. SystemUI 0001 fixes: CentralSurfacesImpl.start() hunk used
+   v9/v10 but v9 (ShadeSurface) is live across the insertion ->
+   use v10/v11 (was the black-screen/crash cause); canned-unlock
+   lambda hunk used p0 which by then holds UnlockRoute -> use
+   the v0 controller copy; addMaskViewForOpticalFpSensor used
+   wrong package com.android.systemui.keyguard.* for 4 field
+   refs (real: com.android.keyguard.*) -> NoClassDefFoundError
+   at keyguard show.
+Verified on device via pushed jars/APKs (backups
+/data/local/tmp/*.bak-fod*): boot OK, enroll completes,
+pattern unlock OK, fingerprint unlock OK (accept increments),
+no FATAL/VerifyError.
+REMAINING COSMETIC: whole screen looks dimmer and Eye Comfort
+Shield is not temporarily disabled during capture prep
+(DisplayAdjustmentManager onOpticalUdfpsStarted path in
+SemUdfpsOpticalHelper Lambda1 classIds 1/2 not observed firing;
+mask overlay dim (a7 alpha) is by design while mask is up).
+SecSettings 0001 patch is apply+assemble-verified only, not yet
+device-tested. Module `disable` file removed 2026-12-28.

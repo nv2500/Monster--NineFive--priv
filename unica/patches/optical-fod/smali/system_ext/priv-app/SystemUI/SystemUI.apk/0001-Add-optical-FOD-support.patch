@@ -10,7 +10,9 @@ KeyguardSecUpdateMonitorImpl (mFpMaskToken made non-final), a
 default interface method, and gate the mask calls at the same
 sites as the One UI 8.0 optical_fod patch: fingerprint listening
 start/stop/wake paths, authentication success, session close,
-keyguard unlocking, wake-and-unlock, and canned unlock animation.
+keyguard unlocking, wake-and-unlock, and canned unlock animation
+(in the canned-unlock lambda p0 holds the UnlockRoute by then, so
+the controller is taken from the v0 copy loaded just above).
 Also set the optical samsungFlags bits on the shade window
 (CentralSurfacesImpl 0x20000, shade helper 0x60000) and restore the
 optical display-size gate in DeviceState.isCapturedBlurAllowed.
@@ -83,11 +85,11 @@ diff --git a/smali/com/android/keyguard/KeyguardSecUpdateMonitorImpl.smali b/sma
 +.method public final addMaskViewForOpticalFpSensor()V
 +    .locals 2
 +
-+    iget-object v0, p0, Lcom/android/systemui/keyguard/KeyguardSecUpdateMonitorImpl;->mFpm:Landroid/hardware/fingerprint/FingerprintManager;
++    iget-object v0, p0, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->mFpm:Landroid/hardware/fingerprint/FingerprintManager;
 +
 +    if-eqz v0, :cond_0
 +
-+    iget-object v0, p0, Lcom/android/systemui/keyguard/KeyguardSecUpdateMonitorImpl;->mFpMaskToken:Landroid/os/IBinder;
++    iget-object v0, p0, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->mFpMaskToken:Landroid/os/IBinder;
 +
 +    if-nez v0, :cond_0
 +
@@ -97,13 +99,13 @@ diff --git a/smali/com/android/keyguard/KeyguardSecUpdateMonitorImpl.smali b/sma
 +
 +    invoke-static {v0, v1}, Landroid/util/Log;->d(Ljava/lang/String;Ljava/lang/String;)I
 +
-+    iget-object v0, p0, Lcom/android/systemui/keyguard/KeyguardSecUpdateMonitorImpl;->mFpm:Landroid/hardware/fingerprint/FingerprintManager;
++    iget-object v0, p0, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->mFpm:Landroid/hardware/fingerprint/FingerprintManager;
 +
 +    invoke-virtual {v0}, Landroid/hardware/fingerprint/FingerprintManager;->semAddMaskView()Landroid/os/IBinder;
 +
 +    move-result-object v0
 +
-+    iput-object v0, p0, Lcom/android/systemui/keyguard/KeyguardSecUpdateMonitorImpl;->mFpMaskToken:Landroid/os/IBinder;
++    iput-object v0, p0, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->mFpMaskToken:Landroid/os/IBinder;
 +
 +    const/4 v0, 0x1
 +
@@ -396,13 +398,13 @@ diff --git a/smali_classes4/com/android/systemui/statusbar/phone/CentralSurfaces
 +
 +    iget-object v0, v3, Lcom/android/systemui/shade/NotificationShadeWindowControllerImpl;->mLp:Landroid/view/WindowManager$LayoutParams;
 +
-+    iget v9, v0, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
++    iget v10, v0, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
 +
-+    const/high16 v10, 0x20000
++    const/high16 v11, 0x20000
 +
-+    or-int/2addr v9, v10
++    or-int/2addr v10, v11
 +
-+    iput v9, v0, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
++    iput v10, v0, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
 +
 +    :cond_opt_cs
      iget-object v0, v3, Lcom/android/systemui/shade/NotificationShadeWindowControllerImpl;->mIndicatorCutoutUtil:Lcom/android/systemui/statusbar/phone/IndicatorCutoutUtil;
@@ -463,7 +465,7 @@ diff --git a/smali_classes2/com/android/systemui/keyguard/KeyguardSecLegacyUnloc
 +
 +    if-eqz v5, :cond_opt_lu
 +
-+    iget-object v5, p0, Lcom/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl$playCannedUnlockAnimation$5;->this$0:Lcom/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl;
++    move-object v5, v0
 +
 +    iget-object v5, v5, Lcom/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl;->keyguardViewMediatorLazy:Ldagger/Lazy;
 +

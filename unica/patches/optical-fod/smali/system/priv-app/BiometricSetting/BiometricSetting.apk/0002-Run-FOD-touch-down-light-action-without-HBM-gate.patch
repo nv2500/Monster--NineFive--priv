@@ -1,0 +1,41 @@
+Subject: [PATCH] Run FOD touch-down light action without HBM gate
+
+SysUiUdfpsOpticalManager.handleOnFodTouchDown queues the touch-down
+action (draw light source + deliver touch to framework) in
+mPendingActionsWhenTurnedOnHbm until DisplayStateManager
+.isEnabledHbm() reads /sys/class/lcd/panel/actual_mask_brightness
+!= 0. On the r9s panel driven by the S26 SurfaceFlinger/HWC stack
+actual_mask_brightness stays 0 even with the mask window visible
+and mask_brightness written by the framework, so the action never
+runs: enroll/auth capture happens in the dark ("no light" when
+holding a finger on the circle, HAL captures too-dark images).
+
+Skip the gate: always run mActionHandleTouchDown on FOD touch
+down. On stock r9s the panel raised actual_mask_brightness for the
+mask window; here the drawn light source at panel brightness is
+enough for the optical HAL to capture (verified on device:
+enrollment completes, keyguard auth succeeds).
+
+Target: SM-S947B (One UI 9.5 / SDK 37) as decoded by the project
+build (scripts/apktool.sh --no-debug-info).
+Java/Smali only; stock r9s fingerprint HAL untouched.
+
+---
+diff --git a/smali/com/samsung/android/biometrics/app/setting/SysUiUdfpsOpticalManager.smali b/smali/com/samsung/android/biometrics/app/setting/SysUiUdfpsOpticalManager.smali
+--- a/smali/com/samsung/android/biometrics/app/setting/SysUiUdfpsOpticalManager.smali
++++ b/smali/com/samsung/android/biometrics/app/setting/SysUiUdfpsOpticalManager.smali
+@@ -502,13 +502,13 @@
+     iget-object v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController;->mDisplayStateManager:Lcom/samsung/android/biometrics/app/setting/DisplayStateManager;
+ 
+     invoke-virtual {v0}, Lcom/samsung/android/biometrics/app/setting/DisplayStateManager;->isEnabledHbm()Z
+ 
+     move-result v0
+ 
+-    if-eqz v0, :cond_5
++    nop
+ 
+     iget-object v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController;->mActionHandleTouchDown:Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController$$ExternalSyntheticLambda0;
+ 
+     invoke-virtual {v0}, Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController$$ExternalSyntheticLambda0;->run()V
+ 
+     goto :goto_0

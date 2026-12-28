@@ -1,0 +1,62 @@
+Subject: [PATCH] Allow FOD pointer dispatch without a requestId
+
+The S26 SemUdfpsFodDispatcher passes requestId 0 to
+FingerprintProvider.onPointerDown/onPointerUp, but
+BiometricSchedulerOperation.isMatchingRequestId(0) only matches
+clients whose own requestId is <= 0. On the r9s HIDL sensor the
+enroll/auth clients have a real requestId (2), so
+getCurrentClientIfMatches dispatches to a null client ("onPointer-
+Down received during client: null") and the finger-down event never
+reaches the enroll client: the sensor never illuminates.
+
+Stock r9s avoided this by passing the current client's real
+requestId (SemFingerprintServiceExtImpl.handleTouchEvent). The S26
+dispatcher has no scheduler reference, so treat a passed requestId
+of 0 as "current client, whoever it is" in the
+getCurrentClientIfMatches runnable only. Cancel paths keep using
+isMatchingRequestId unchanged. requestId is a wide register, so
+compare with cmp-long (branching on a long low half is rejected by
+the verifier); .locals grows 4 -> 7 for the zero pair plus result.
+
+Target: SM-S947B (One UI 9.5 / SDK 37) as decoded by the project
+build (scripts/apktool.sh --no-debug-info).
+Java/Smali only; stock r9s fingerprint HAL untouched.
+
+---
+diff --git a/smali/com/android/server/biometrics/sensors/BiometricScheduler$$ExternalSyntheticLambda1.smali b/smali/com/android/server/biometrics/sensors/BiometricScheduler$$ExternalSyntheticLambda1.smali
+--- a/smali/com/android/server/biometrics/sensors/BiometricScheduler$$ExternalSyntheticLambda1.smali
++++ b/smali/com/android/server/biometrics/sensors/BiometricScheduler$$ExternalSyntheticLambda1.smali
+@@ -18,16 +18,32 @@
+ .method public final run()V
+-    .locals 4
++    .locals 7
+ 
+     iget-object v0, p0, Lcom/android/server/biometrics/sensors/BiometricScheduler$$ExternalSyntheticLambda1;->f$0:Lcom/android/server/biometrics/sensors/BiometricScheduler;
+ 
+     iget-wide v1, p0, Lcom/android/server/biometrics/sensors/BiometricScheduler$$ExternalSyntheticLambda1;->f$1:J
+ 
+     iget-object p0, p0, Lcom/android/server/biometrics/sensors/BiometricScheduler$$ExternalSyntheticLambda1;->f$2:Ljava/util/function/Consumer;
+ 
+     iget-object v3, v0, Lcom/android/server/biometrics/sensors/BiometricScheduler;->mCurrentOperation:Lcom/android/server/biometrics/sensors/BiometricSchedulerOperation;
+ 
+     if-eqz v3, :cond_0
++
++     const-wide/16 v4, 0x0
++
++     cmp-long v6, v1, v4
++
++     if-nez v6, :cond_match
++
++     iget-object v0, v0, Lcom/android/server/biometrics/sensors/BiometricScheduler;->mCurrentOperation:Lcom/android/server/biometrics/sensors/BiometricSchedulerOperation;
++
++     iget-object v0, v0, Lcom/android/server/biometrics/sensors/BiometricSchedulerOperation;->mClientMonitor:Lcom/android/server/biometrics/sensors/BaseClientMonitor;
++
++     invoke-interface {p0, v0}, Ljava/util/function/Consumer;->accept(Ljava/lang/Object;)V
++
++     return-void
++
++     :cond_match
+ 
+     invoke-virtual {v3, v1, v2}, Lcom/android/server/biometrics/sensors/BiometricSchedulerOperation;->isMatchingRequestId(J)Z
+ 
+     move-result v1
