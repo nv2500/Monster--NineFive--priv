@@ -1,4 +1,4 @@
 id=face_hidl
 name=HIDL face enrollment
-author=UN1CA
-description=Keeps face enrollment compatible with the HIDL service.
+author=MonsterROM
+description=Adapts Samsung face clients to the Exynos 2100 HIDL session (synthetic ISessionWrapper, SEH HIDL callback/preview/extensions). Patches adapted from aaronthetechie1/MonsterROM seventeenQPR2 platform/exynos2100/patches/face, device-verified on r9s (enroll + preview + unlock).
