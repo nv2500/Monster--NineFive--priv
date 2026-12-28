@@ -1,0 +1,50 @@
+Subject: [PATCH] Swallow cancel error after successful HIDL face auth
+
+With the HIDL face HAL, a successful match is followed by
+SemFace's stopOperation/daemonCancel, to which the HAL responds
+with onError(ERROR_CANCELED=5) through the HIDL-to-AIDL adapter.
+That callback reaches SemFaceAuthenticationClient.onError after
+FaceAuthenticationClient.onAuthenticated has already run
+(mState=4, listener notified of success), and super.onError then
+delivers ERROR_CANCELED to the listener: Keyguard treats the
+attempt as failed ("face not recognized" / restart-phone
+dialogue) even though the HAL matched.
+
+Swallow error 5 in SemFaceAuthenticationClient.onError when the
+client is already in the authenticated state. Genuine cancels
+before a match keep mState != 4 and are unaffected.
+
+Device-verified symptom before fix: sec_fr_FaceEngine
+"authenticated" + BiometricLogger "Authenticated!" immediately
+followed by AidlResponseHandler onError: 5,0, fc_error auth_cancel
+and KeyguardFace onAuthenticationFailed on every lockscreen
+attempt.
+
+Target: SM-S947B (One UI 9.5 / SDK 37) as decoded by the project
+build (scripts/apktool.sh --no-debug-info).
+Java/Smali only; stock r9s face HAL untouched.
+
+---
+diff --git a/smali/com/android/server/biometrics/sensors/face/aidl/SemFaceAuthenticationClient.smali b/smali/com/android/server/biometrics/sensors/face/aidl/SemFaceAuthenticationClient.smali
+--- a/smali/com/android/server/biometrics/sensors/face/aidl/SemFaceAuthenticationClient.smali
++++ b/smali/com/android/server/biometrics/sensors/face/aidl/SemFaceAuthenticationClient.smali
+@@ -3191,6 +3191,19 @@
+ .method public final onError(II)V
+     .locals 10
+ 
++    const/4 v0, 0x5
++
++    if-ne p1, v0, :cond_auth_guard_ok
++
++    iget-byte v0, p0, Lcom/android/server/biometrics/sensors/AuthenticationClient;->mState:B
++
++    const/4 v1, 0x4
++
++    if-ne v0, v1, :cond_auth_guard_ok
++
++    return-void
++
++    :cond_auth_guard_ok
+     invoke-virtual {p0}, Lcom/android/server/biometrics/sensors/face/aidl/SemFaceAuthenticationClient;->getBioLoggingManager()Lcom/android/server/biometrics/SemBioLoggingManager;
+ 
+     move-result-object v0
