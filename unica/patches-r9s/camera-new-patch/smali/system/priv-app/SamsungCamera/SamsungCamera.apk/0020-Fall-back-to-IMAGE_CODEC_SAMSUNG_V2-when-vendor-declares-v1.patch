@@ -1,0 +1,80 @@
+From: MonsterROM_NEXT <monsterrom@localhost>
+Subject: [PATCH] Fall back to IMAGE_CODEC_SAMSUNG_V2 when vendor declares v1
+
+Camera 17.5.02.1 only ships the v2 image-codec NodeFeatureVersion
+(IMAGE_CODEC_SAMSUNG_V2). NodeFeatureLoader registers the
+IMAGE_CODEC group only when VENDOR_LIB_INFO contains that exact
+string; stock r9s declares only image_codec.samsung.v1, so no
+entry is registered and NodeFactory falls back to
+ImageCodecDummyNode. The dummy is pass-through, which is harmless
+when its input is already encoded (PRO mode: patch 0018 turns its
+throwing dummyInitialize() into a no-op), but FOOD mode feeds it
+a YUV_420_888 buffer: the SecFilterNode (Food) output goes through
+the ENCODER chain (ImageCodecNodeBase -> SefNode), the dummy
+returns YUV unchanged, and PostSavingModuleImageWrite writes raw
+YUV plane bytes to a .jpg file (18000000 bytes, no JPEG header;
+crash follow-up to 27_12-21-53-42_531).
+
+Fix: in NodeFeatureUtil.c() (base-class -> target-class lookup),
+when the snapshot has no entry for ImageCodecNodeBase, return the
+IMAGE_CODEC_SAMSUNG_V2 target class instead of null, so
+NodeFactory.b() instantiates the real SecImageCodecNode v2. The
+shipped libimagecodec.quram.so in this build is already the S26
+build (work_dir md5 matches SM-S947B), so the v2 native ABI is
+expected to match; if construction fails anyway, NodeFactory.b()
+already catches the exception and falls back to the dummy node.
+Upstream VENDOR_LIB_INFO matching is untouched; every other
+feature group still requires its declared version. Register
+notes: the snapshot result now goes to v0 (was p0) so the
+incoming base class in p0 survives for the comparison, which is
+a Class-to-Class equals via const-class (the first device build
+compared against the class-name String, which is always false -
+no targetNode creation was logged and dummy creation persisted).
+.locals stays 1 (v0 only). Java/Smali only; stock r9s Camera HAL
+untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/com/samsung/android/camera/core2/node/NodeFeatureUtil.smali b/smali/com/samsung/android/camera/core2/node/NodeFeatureUtil.smali
+index 3f37009..7559b82 100644
+--- a/smali/com/samsung/android/camera/core2/node/NodeFeatureUtil.smali
++++ b/smali/com/samsung/android/camera/core2/node/NodeFeatureUtil.smali
+@@ -121,9 +121,26 @@
+ 
+     invoke-virtual {v0, p0}, Lcom/samsung/android/camera/core2/node/NodeFeatureLoader$NodeFeatureSnapshot;->a(Ljava/lang/Class;)Lcom/samsung/android/camera/core2/node/NodeFeature$NodeFeatureVersion;
+ 
++    move-result-object v0
++
++    if-eqz v0, :cond_0
++
++    invoke-virtual {v0}, Lcom/samsung/android/camera/core2/node/NodeFeature$NodeFeatureVersion;->e()Ljava/lang/Class;
++
+     move-result-object p0
+ 
+-    if-eqz p0, :cond_0
++    return-object p0
++
++    :cond_0
++    const-class v0, Lcom/samsung/android/camera/core2/node/imageCodec/ImageCodecNodeBase;
++
++    invoke-virtual {v0, p0}, Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
++
++    move-result v0
++
++    if-eqz v0, :cond_1
++
++    sget-object p0, Lcom/samsung/android/camera/core2/node/NodeFeature$NodeFeatureVersion;->IMAGE_CODEC_SAMSUNG_V2:Lcom/samsung/android/camera/core2/node/NodeFeature$NodeFeatureVersion;
+ 
+     invoke-virtual {p0}, Lcom/samsung/android/camera/core2/node/NodeFeature$NodeFeatureVersion;->e()Ljava/lang/Class;
+ 
+@@ -131,7 +148,7 @@
+ 
+     return-object p0
+ 
+-    :cond_0
++    :cond_1
+     const/4 p0, 0x0
+ 
+     return-object p0

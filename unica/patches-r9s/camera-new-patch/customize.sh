@@ -80,6 +80,41 @@ DELETE_FROM_WORK_DIR "system" "system/lib64/libAIQSolution_MPISingleRGB40.camera
 # (crash 20_12-00-52-26). Drop the front high-resolution keys
 # (SUPPORT_FRONT_HIGH_RESOLUTION=false, as on S26 stock) and map the front
 # full-ratio sizes to the closest sizes present in the 17.5 enum.
+# Saving-notification FGS icon (saving_notification, 0x7f080e38) is a
+# Samsung SPR sprite (.bmp with "SPR\0" magic), whose decoder is not
+# present in this framework build: posting it from
+# NotificationService.c() throws BadForegroundServiceNotificationException
+# ("Couldn't create icon") and kills the camera process whenever a
+# long-processing capture (night) shows the saving notification
+# (crash 27_12-21-45-08_256). Same SPR-vs-PNG issue as SingleTake's
+# stat_notify_camera. The post-processing progress notification icon
+# (ic_ppp_notification, 0x7f080bd9, posted by PostProcessNotification /
+# PostProcessorLoggingService as notification id 100) fails the same
+# way: it ships as a vector drawable, which this framework's
+# StatusBarIcon cannot instantiate (first seen in FOOD mode,
+# 27_12-21-53-42_531 follow-up). Replace both drawables with the
+# framework ic_menu_camera PNG (same resource ids).
+CAMERA_BOOTSTRAP_PNG="$WORK_DIR/system/system/framework/framework-res.apk"
+CAMERA_DECODE_DRAWABLE_DIR="$APKTOOL_DIR/system/priv-app/SamsungCamera/SamsungCamera.apk/res/drawable"
+if [ -f "$CAMERA_BOOTSTRAP_PNG" ] && [ -d "$CAMERA_DECODE_DRAWABLE_DIR" ]; then
+    LOG "- Replacing SPR saving_notification / vector ic_ppp_notification icons with PNG"
+    python3 - "$CAMERA_BOOTSTRAP_PNG" "$CAMERA_DECODE_DRAWABLE_DIR" << 'EOF'
+import sys, zipfile, glob, os
+fw_apk, drawable_dir = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(fw_apk) as zf:
+    entries = [n for n in zf.namelist() if n.endswith("/ic_menu_camera.png")]
+    data = zf.read(entries[0])
+for name in ("saving_notification", "ic_ppp_notification"):
+    for f in glob.glob(drawable_dir + "/" + name + ".*"):
+        os.remove(f)
+    with open(drawable_dir + "/" + name + ".png", "wb") as f:
+        f.write(data)
+EOF
+else
+    LOGW "framework-res.apk or decode drawable dir not found; keeping SPR icon"
+fi
+unset CAMERA_BOOTSTRAP_PNG CAMERA_DECODE_DRAWABLE_DIR
+
 CAMERA_FEATURE_FILE="$WORK_DIR/system/system/cameradata/camera-feature.xml"
 TARGET_CAMERA_FEATURE_FILE="$SRC_DIR/target/$TARGET_CODENAME/camera/camera-feature.xml"
 if [ -f "$CAMERA_FEATURE_FILE" ]; then

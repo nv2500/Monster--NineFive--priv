@@ -20,8 +20,8 @@
 source "$SRC_DIR/scripts/utils/firmware_utils.sh" || exit 1
 
 FIRMWARES=()
-MODEL="SM-S948B"
-CSC="INS"
+MODEL="SM-S947B"
+CSC="EUX"
 
 TMP_DIR="$(mktemp -d)"
 

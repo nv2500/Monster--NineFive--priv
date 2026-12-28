@@ -1,0 +1,81 @@
+From: MonsterROM_NEXT <monsterrom@localhost>
+Subject: [PATCH] Skip SEF insert on unsupported image format instead of throwing
+
+Camera 17.5.02.1 SEFInterface.e() (in-memory SEF/metadata insert)
+accepts only JPEG/JPEG_R/HEIC/HEIC_ULTRAHDR/FLEX_RGB_888 (the
+SEFInterface$1 switch, values 1-5). For any other SemImageFormat it
+logs "addSefInImage is failed - invalid format" and then throws an
+AssertionError ("not supported image format - ..."). The throw is
+OUTSIDE the try/catch that guards the actual insert, so it escapes
+PostSavingModuleSefInsert.runModule on the PostProcessThread and
+kills the whole camera process.
+
+On r9s, FOOD mode reaches this path with a YUV_420_888 buffer:
+SaliencyFoodPhotoMaker's chain (SecSaliencyFoodNode v1, registered
+via food.samsung.v1 which stock r9s declares) is pass-through, so
+the buffer stays YUV through saving, and PostSavingStateDraft
+runs PostSavingModuleSefInsert on it (crash
+27_12-21-53-42_531). S26/HAL-compressed JPEG buffers never trip
+this because they arrive already encoded.
+
+Fix: return the input ImageBuffer unchanged on the unsupported
+format branch instead of throwing, mirroring the method's own
+catch path ("returns copied imageBuffer") and the
+NonDestructionNode caller, which already guards its SEF calls
+with a format check. Register notes: .locals is raised 4 -> 5 so
+the incoming buffer can be preserved in the fresh local v4 (with
+.locals 4 and 3 params the method has registers v0-v6, all of
+which alias live values; p1 itself is reused as a StringBuilder
+for the log message before the branch, so returning p1 directly
+fails verification - VerifyError on the first device test, and
+the second test confirmed v10 is out of range at .locals 5).
+Trade-off: the SEF metadata block (Image_UTC_Data,
+Camera_Capture_Mode_Info, ...) is skipped for YUV inputs, so
+affected photos lack the Samsung trailer - the image itself is
+unaffected. Supported formats take the identical code path as
+before. Java/Smali only; stock r9s Camera HAL untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali_classes3/com/samsung/android/camera/core2/node/SEFInterface.smali b/smali_classes3/com/samsung/android/camera/core2/node/SEFInterface.smali
+index c178534..1b862c2 100644
+--- a/smali_classes3/com/samsung/android/camera/core2/node/SEFInterface.smali
++++ b/smali_classes3/com/samsung/android/camera/core2/node/SEFInterface.smali
+@@ -671,7 +671,9 @@
+ .end method
+ 
+ .method public static e(Landroid/content/Context;Lcom/samsung/android/camera/core2/util/ImageBuffer;Lcom/samsung/android/camera/core2/container/ExtraBundle;)Lcom/samsung/android/camera/core2/util/ImageBuffer;
+-    .locals 4
++    .locals 5
++
++    move-object v4, p1
+ 
+     invoke-virtual {p1}, Lcom/samsung/android/camera/core2/util/ImageBuffer;->getImageInfo()Lcom/samsung/android/camera/core2/util/ImageInfo;
+ 
+@@ -728,23 +730,7 @@
+ 
+     invoke-static {v3, p0}, Lcom/samsung/android/camera/core2/util/PLog;->e(Ljava/lang/String;Ljava/lang/String;)V
+ 
+-    new-instance p0, Ljava/lang/AssertionError;
+-
+-    new-instance p1, Ljava/lang/StringBuilder;
+-
+-    const-string p2, "not supported image format - "
+-
+-    invoke-direct {p1, p2}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+-
+-    invoke-virtual {p1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+-
+-    invoke-virtual {p1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+-
+-    move-result-object p1
+-
+-    invoke-direct {p0, p1}, Ljava/lang/AssertionError;-><init>(Ljava/lang/Object;)V
+-
+-    throw p0
++    return-object v4
+ 
+     :cond_1
+     :goto_0

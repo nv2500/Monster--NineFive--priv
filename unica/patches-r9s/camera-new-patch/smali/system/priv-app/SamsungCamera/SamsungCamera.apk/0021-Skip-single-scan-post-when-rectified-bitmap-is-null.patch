@@ -1,0 +1,60 @@
+From: MonsterROM_NEXT <monsterrom@localhost>
+Subject: [PATCH] Skip single-scan post when rectified bitmap is null
+
+Document Scan on Exynos 2100 cannot complete native initialization:
+the S26 libDeepDocRectify SNAP-opens the dewarp ONNX model, which
+the r9s vendor SNAP service rejects ("Snap wrapper openSnap
+error = 1"), so nativeInitializeTaskListSingleScanAnim returns
+false. The Java caller is not defensive: kg/b.e() returns null by
+design on every failure path (output null / not success / image
+data null), sets the initialized flag regardless, and
+ScanManager.requestSingleScan then dereferences the result with
+Bitmap.copy(...) -> NullPointerException on
+ScanManagerBackgroundHandlerThread, killing the camera process
+whenever scan init triggers (crash follow-up to
+27_12-22-35-47_895, whose SIGILL is fixed by the document_scan
+module's STLUR-patched libs).
+
+Fix: in androidx/media3/common/util/e.smali case 15
+(requestSingleScan), null-check the rectified bitmap after
+kg/b.e() returns; on null, log and skip the copy/post sequence,
+mirroring the existing null guards in the same block (input
+bitmap / singleFileInfo). The check sits after the synchronized
+block's monitor-exit, so no lock is leaked; no register allocation
+changes (reuses p0/v0 on the exit path). Document Scan remains
+unavailable until the vendor SNAP model-open issue is solved,
+but the camera process now survives a failed scan init.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali_classes2/androidx/media3/common/util/e.smali b/smali_classes2/androidx/media3/common/util/e.smali
+index c9cab2c..09395ef 100644
+--- a/smali_classes2/androidx/media3/common/util/e.smali
++++ b/smali_classes2/androidx/media3/common/util/e.smali
+@@ -1064,6 +1064,8 @@
+     :cond_21
+     iget-object p0, v0, Llg/q;->a:Landroid/graphics/Bitmap;
+ 
++    if-eqz p0, :cond_docscan_null
++
+     sget-object v1, Landroid/graphics/Bitmap$Config;->ARGB_8888:Landroid/graphics/Bitmap$Config;
+ 
+     invoke-virtual {p0, v1, v6}, Landroid/graphics/Bitmap;->copy(Landroid/graphics/Bitmap$Config;Z)Landroid/graphics/Bitmap;
+@@ -1094,6 +1096,15 @@
+ 
+     invoke-static {p0, v0}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+ 
++    goto :cond_22
++
++    :cond_docscan_null
++    const-string p0, "ScanManager"
++
++    const-string v0, "requestSingleScan rectified bitmap is null"
++
++    invoke-static {p0, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;)I
++
+     :cond_22
+     :goto_e
+     return-void

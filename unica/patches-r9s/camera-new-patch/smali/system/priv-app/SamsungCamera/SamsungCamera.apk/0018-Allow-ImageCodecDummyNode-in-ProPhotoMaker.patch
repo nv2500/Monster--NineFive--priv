@@ -1,0 +1,52 @@
+Subject: [PATCH] Allow ImageCodecDummyNode to initialize in ProPhotoMaker
+
+Camera 17.5.02.1 (SM-S947B/SM-S948B) only ships the v2 image-codec
+NodeFeatureVersion (IMAGE_CODEC_SAMSUNG_V2, lib "image_codec.samsung.v2").
+NodeFeatureLoader registers a group only when VENDOR_LIB_INFO
+(SEC_FLOATING_FEATURE_CAMERA_CONFIG_VENDOR_LIB_INFO) contains that
+exact version string. Stock r9s declares only image_codec.samsung.v1
+in /system/etc/floating_feature.xml, which the 17.5 enum does not
+know, so no IMAGE_CODEC entry is ever registered and NodeFactory
+falls back to ImageCodecDummyNode. Node.initialize() detects
+NODE_DUMMY and calls dummyInitialize(), which throws
+IllegalStateException ("need to check nodeFeature(image_codec) in
+VENDOR_LIB_INFO"). ProPhotoMaker.initializeMaker() -> NodeChain
+.initialize crashes the whole camera process when entering PRO mode
+(crash 27_12-21-37-15_899).
+
+Override dummyInitialize() in ImageCodecDummyNode as a no-op so the
+dummy pass-through node (processPicture* return the input buffer
+unchanged; deinitialize/setCodecConfiguration already only log)
+can initialize and ProPhotoMaker completes. This matches the
+dummy's existing no-op semantics for every other method. Trade-off:
+PRO-mode JPEG/HEIC encoding falls back to the pass-through buffer
+(no Samsung image-codec watermark/client processing); the native
+quram codec libs present on r9s are the older v1 generation, so
+declaring image_codec.samsung.v2 in floating_feature instead
+(option considered) would select SecImageCodecNode v2 with an
+unverified native ABI against r9s system libs. The upstream
+VENDOR_LIB_INFO matching (NodeFeatureLoader.b) is untouched, so
+other dummy nodes still fail loudly if their feature is missing.
+Java/Smali only; stock r9s Camera HAL untouched.
+
+Target: SamsungCamera 17.5.02.1 as decoded by the project build
+(scripts/apktool.sh --no-debug-info).
+
+---
+diff --git a/smali/com/samsung/android/camera/core2/node/imageCodec/ImageCodecDummyNode.smali b/smali/com/samsung/android/camera/core2/node/imageCodec/ImageCodecDummyNode.smali
+index 9e9441f..61a9545 100644
+--- a/smali/com/samsung/android/camera/core2/node/imageCodec/ImageCodecDummyNode.smali
++++ b/smali/com/samsung/android/camera/core2/node/imageCodec/ImageCodecDummyNode.smali
+@@ -29,6 +29,12 @@
+ 
+ 
+ # virtual methods
++.method public dummyInitialize()V
++    .locals 0
++
++    return-void
++.end method
++
+ .method public deinitialize()V
+     .locals 1
+ 
