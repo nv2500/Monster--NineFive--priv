@@ -207,7 +207,7 @@ APPLY_TARGET_FEATURE()
 
 APPLY_CUSTOM_FEATURE()
 {
-    while IFS= read -r l; do
+    while IFS= read -r l || [ -n "$l" ]; do
         if [ ! "$l" ] || [[ "$l" == "#"* ]]; then
             continue
         fi
