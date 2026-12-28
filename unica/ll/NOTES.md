@@ -154,10 +154,78 @@ Verified on device via pushed jars/APKs (backups
 /data/local/tmp/*.bak-fod*): boot OK, enroll completes,
 pattern unlock OK, fingerprint unlock OK (accept increments),
 no FATAL/VerifyError.
-REMAINING COSMETIC: whole screen looks dimmer and Eye Comfort
-Shield is not temporarily disabled during capture prep
-(DisplayAdjustmentManager onOpticalUdfpsStarted path in
-SemUdfpsOpticalHelper Lambda1 classIds 1/2 not observed firing;
-mask overlay dim (a7 alpha) is by design while mask is up).
-SecSettings 0001 patch is apply+assemble-verified only, not yet
-device-tested. Module `disable` file removed 2026-12-28.
+REMAINING (investigated 2026-12-28, live AOD log fod-aod.log):
+whole screen dim+warm while fingerprint icon displayed; AOD
+unlock inconsistent (works in bright ambient, fails in dark).
+Root cause chain (all verified in logs/code):
+- DisplayAdjustmentManager DOES fire: BioSet cmd7 sub0 ->
+  handleBioSysOpticalControl -> onOpticalUdfpsStarted (tint
+  controllers locked, getMatrix()=identity); mDNIe
+  setNightModeBlock(true->false) + "DDI setNightMode:false,
+  index:11, str:(0 11)" + BLF disable=true all fire at mask
+  show. Eye Comfort (system blue_light_filter=1, QS tile
+  toggles tint visibly) still appears warm during icon
+  display — remaining tint path not isolated (sysfs node
+  reads "0 10" with tint ON, "0 11" at rest DOZE; manual
+  sysfs write "1 11" produced NO tint, so node first field
+  is not an enable flag; S26 setNightMode has no
+  DisplayAiqeManager.setBlueLightFilterMode call unlike
+  stock r9s).
+- Dim screen: UdfpsMaskWindow.updateBackgroundColor sets a
+  black overlay with alpha=getAlphaMaskLevel(platform,
+  fpNit)/255 capped 0.93. Platform brightness read from
+  /sys/class/lcd/panel/device/backlight/panel/brightness
+  via FileObserver (vendor.display.enable_brightness_drm_prop
+  unset on r9s -> DRM-prop path off). At mask show the file
+  reads 0 -> alpha 0.93 flash; then 56-82 -> alpha 0.61-0.69.
+  Stock-identical logic: on stock the panel driver boosts
+  actual brightness to mask_brightness (486=max) for the
+  mask window and the alpha compensates. Here
+  actual_mask_brightness stays 0 always (HBM=0 in every
+  BioSet log line) because the S26 SF/HWC combo never
+  triggers the r9s driver mask mode (mask window lp flags
+  incl. sem private flag 0x20000000 are stock-identical).
+  Net: perceived brightness = platform*(1-alpha) = dim.
+- AOD: capture success tracks panel brightness (ambient):
+  bright ambient (82+) works, dark ambient (56 / 0-flash)
+  fails/times out. AOD tap -> DisplayLimitState works;
+  HAL captures (vendor 10002/10003/10005) succeed in ~0.3s
+  when brightness suffices. Sensor gets panel light only —
+  no boost exists in this combo.
+FIXED + device-verified 2026-12-28 (user-approved combo;
+stock r9s comparison done first — mask alpha math, BLF
+disable logic, night-mode sysfs format "0 11", mask lp
+flags and SemFpOpticalClient lifecycle are all
+stock-identical; the ONLY mechanistic difference is the
+driver mask-brightness boost that stock SF/HWC triggers
+and S26 SF/HWC does not):
+5. BioSet 0003 (UdfpsMaskWindow): brightness 0 -> invalid
+   (0x7f default, was alpha 0.93 flash); mask alpha cap
+   0.93f -> 0 (no dim overlay at icon display); new
+   mScreenBrightness field applied as LayoutParams
+   .screenBrightness when >0 — turnOnLightSource (touch
+   down) sets 1.0 + updateViewLayout (WM override works
+   in ON state), turnOffLightSource clears. Overrides are
+   ignored in DOZE, hence (6).
+6. services 0003: in semBioSysUiRequest cmd8 acquire
+   (BioSet touch-down), save panel brightness, write
+   mask_brightness (486) to backlight sysfs, post new
+   MonsterBoostRunnable (ExtImpl inner class) re-writing
+   every 30ms x40 (~2s; SF/DPC reapplies within ~100ms
+   and the driver ramps slowly, one-shot writes measured
+   useless), then restore saved value. cmd8 release also
+   restores if it arrives. (First attempt in
+   SemFpOpticalClient.start with a mask-lifecycle
+   one-shot write failed: VerifyError from clobbering the
+   live session-command register, and SF overwrote the
+   write within ~100ms anyway.)
+Residual: warm tint during icon display persists (node
+rewritten to "0 10" after the "0 11" block; all Java
+paths stock-identical — SF/driver application side).
+Capture brightness now reaches 486 in both ON (WM
+override) and DOZE (sysfs pulse); unlock succeeds in
+dark ambient; brief ~2s flash at touch (user accepted
+after shortening from ~4.6s). Patches apply-checked
+build-style + re-apply byte-identical vs tested decode.
+SecSettings 0001 patch is apply+assemble-verified only, not
+yet device-tested. Module `disable` file removed 2026-12-28.

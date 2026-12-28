@@ -1,0 +1,121 @@
+Subject: [PATCH] Fix dim mask overlay and boost capture brightness (touch-down)
+
+UdfpsMaskWindow.updateBackgroundColor paints a black overlay with
+alpha=getAlphaMaskLevel(platformBrightness)/255 (capped 0.93).
+On stock r9s the panel driver boosts actual brightness to
+mask_brightness (486) while the mask window is present and the
+alpha compensates perceived brightness. In the S26 services/SF
+combo actual_mask_brightness stays 0, so the overlay just dims
+the whole lockscreen/AOD (alpha 0.93 flash when the brightness
+file reads 0 at mask show, ~0.67 steady state). Dark-ambient
+AOD captures also fail because the sensor only gets platform
+brightness (12-56).
+
+Fix (device-verified on r9s):
+- Treat brightness 0 as invalid (same 0x7f default as <0):
+  if-gtz instead of if-gez.
+- Force mask alpha to 0 (cap 0.93f -> 0): no dim overlay; the
+  fingerprint icon renders at normal brightness.
+- New mScreenBrightness field: getLayoutParams applies it as
+  LayoutParams.screenBrightness when > 0. turnOnLightSource
+  (touch-down) sets 1.0 + updateViewLayout (WindowManager
+  brightness override, honored in ON state); turnOffLightSource
+  clears it. DOZE coverage comes from the services patch
+  (touch-down sysfs pulse).
+
+Target: SM-S947B (One UI 9.5 / SDK 37) as decoded by the project
+build (scripts/apktool.sh --no-debug-info).
+Java/Smali only; stock r9s fingerprint HAL untouched.
+
+---
+diff --git a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow.smali b/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow.smali
+--- a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow.smali
++++ b/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow.smali
+@@ -22,6 +22,8 @@
+ 
+ .field public mMaskWindowLayout:Landroid/widget/FrameLayout;
+ 
++.field public mScreenBrightness:F
++
+ .field public mSensorInfo:Lcom/samsung/android/biometrics/app/setting/fingerprint/FingerprintSensorInfo;
+ 
+ 
+@@ -47,8 +49,9 @@
+ .end method
+ 
+ .method public final getLayoutParams()Landroid/view/WindowManager$LayoutParams;
+-    .locals 7
+-
++    .locals 8
++
++    move-object v7, p0
+ 
+     iget-object v0, p0, Lcom/samsung/android/biometrics/app/setting/SysUiWindow;->mContext:Landroid/content/Context;
+ 
+@@ -133,6 +136,22 @@
+ 
+     iput p0, v1, Landroid/view/WindowManager$LayoutParams;->surfaceType:I
+ 
++    iget v0, v7, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mScreenBrightness:F
++
++    const/4 v2, 0x0
++
++    cmpl-float v0, v0, v2
++
++    if-gtz v0, :cond_sb
++
++    goto :goto_sb_done
++
++    :cond_sb
++    iget v0, v7, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mScreenBrightness:F
++
++    iput v0, v1, Landroid/view/WindowManager$LayoutParams;->screenBrightness:F
++
++    :goto_sb_done
+     return-object v1
+ .end method
+ 
+@@ -345,6 +364,12 @@
+ .method public final turnOffLightSource()V
+     .locals 1
+ 
++    const/4 v0, 0x0
++
++    iput v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mScreenBrightness:F
++
++    invoke-virtual {p0}, Lcom/samsung/android/biometrics/app/setting/SysUiWindow;->updateViewLayout()V
++
+     iget-object p0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mLightSourceSurfaceView:Lcom/samsung/android/biometrics/app/setting/fingerprint/LightSourceView;
+ 
+     if-eqz p0, :cond_0
+@@ -422,6 +447,12 @@
+ .method public final turnOnLightSource()V
+     .locals 1
+ 
++    const/high16 v0, 0x3f800000    # 1.0f
++
++    iput v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mScreenBrightness:F
++
++    invoke-virtual {p0}, Lcom/samsung/android/biometrics/app/setting/SysUiWindow;->updateViewLayout()V
++
+     iget-object v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mSensorInfo:Lcom/samsung/android/biometrics/app/setting/fingerprint/FingerprintSensorInfo;
+ 
+     invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+@@ -489,7 +520,7 @@
+     iget p1, p1, Lcom/samsung/android/biometrics/app/setting/fingerprint/DisplayBrightnessMonitor;->mCurrentBrightness:I
+ 
+     :cond_1
+-    if-gez p1, :cond_2
++    if-gtz p1, :cond_2
+ 
+     const-string p1, "updateBackgroundColor: invalid brightness value, set to default"
+ 
+@@ -708,7 +739,7 @@
+ 
+     :cond_f
+     :goto_6
+-    const v3, 0x3f6e147b    # 0.93f
++    const/4 v3, 0x0
+ 
+     invoke-static {v3, v0}, Ljava/lang/Math;->min(FF)F
+ 
