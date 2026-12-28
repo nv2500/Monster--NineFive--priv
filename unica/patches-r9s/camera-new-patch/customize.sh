@@ -210,6 +210,36 @@ ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libLocalTM_pcc.camera.
 # the maker saves the HAL draft JPEG immediately.
 ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libFaceRestoration.camera.samsung.so" 0 0 644 "u:object_r:system_lib_file:s0"
 ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/saiv/facerestoration/settings.json" 0 0 644 "u:object_r:system_file:s0"
+# Stock r9s portrait chain. The S26 libsrib/PortraitSolution set left in
+# the base copy crashes front portrait two ways: libsrib_CNNInterface
+# memset overflow in the humanaware Timer thread (dims from the S26
+# app exceed the fixed mask buffer), and FaceRestoration::get null
+# deref via ArcFaceRestoNode. Rear portrait works on the stock chain.
+# Stock CNNInterface also needs the memset in SRIBCnnCLATNet::
+# checkForErrors (file offset 0x78930, bl memset) NOPed: it zeroes
+# w*h*2 for app-supplied dims into a 384x384x2 allocation; the CNN
+# run fills the buffer afterwards. Device-verified 2026-12-28.
+ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libsrib_CNNInterface.camera.samsung.so" 0 0 644 "u:object_r:system_lib_file:s0"
+ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libsrib_humanaware_engine.camera.samsung.so" 0 0 644 "u:object_r:system_lib_file:s0"
+ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libPortraitSolution.camera.samsung.so" 0 0 644 "u:object_r:system_lib_file:s0"
+ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libBeauty_v4.camera.samsung.so" 0 0 644 "u:object_r:system_lib_file:s0"
+SRIB_CNN="$WORK_DIR/system/system/lib64/libsrib_CNNInterface.camera.samsung.so"
+if [ -f "$SRIB_CNN" ]; then
+    LOG "- NOPing CLATNet checkForErrors memset in stock libsrib_CNNInterface (front portrait overflow)"
+    python3 - "$SRIB_CNN" << 'EOF'
+import struct, sys
+path = sys.argv[1]
+data = bytearray(open(path, "rb").read())
+off = 0x78930  # SRIBCnnCLATNet::checkForErrors+0x7c: bl memset@plt
+old = struct.unpack_from("<I", data, off)[0]
+assert old == 0x94020124, f"unexpected instruction {old:#x} at {off:#x}; refusing to patch"
+struct.pack_into("<I", data, off, 0xD503201F)  # nop
+open(path, "wb").write(data)
+EOF
+else
+    LOGW "libsrib_CNNInterface not found; skipping CLATNet memset patch"
+fi
+unset SRIB_CNN
 ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libfacialrestoration.arcsoft.so" 0 0 644 "u:object_r:system_lib_file:s0"
 ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libhigh_dynamic_range.arcsoft.so" 0 0 644 "u:object_r:system_lib_file:s0"
 ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libhigh_res.arcsoft.so" 0 0 644 "u:object_r:system_lib_file:s0"
