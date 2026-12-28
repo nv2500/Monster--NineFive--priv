@@ -40,19 +40,18 @@ diff --git a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsM
  .field public mSensorInfo:Lcom/samsung/android/biometrics/app/setting/fingerprint/FingerprintSensorInfo;
  
  
-@@ -47,8 +49,9 @@
+@@ -47,7 +49,9 @@
  .end method
  
  .method public final getLayoutParams()Landroid/view/WindowManager$LayoutParams;
 -    .locals 7
--
 +    .locals 8
 +
 +    move-object v7, p0
  
      iget-object v0, p0, Lcom/samsung/android/biometrics/app/setting/SysUiWindow;->mContext:Landroid/content/Context;
  
-@@ -133,6 +136,22 @@
+@@ -132,6 +136,22 @@
  
      iput p0, v1, Landroid/view/WindowManager$LayoutParams;->surfaceType:I
  
@@ -75,7 +74,7 @@ diff --git a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsM
      return-object v1
  .end method
  
-@@ -345,6 +364,12 @@
+@@ -344,6 +364,12 @@
  .method public final turnOffLightSource()V
      .locals 1
  
@@ -88,7 +87,7 @@ diff --git a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsM
      iget-object p0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mLightSourceSurfaceView:Lcom/samsung/android/biometrics/app/setting/fingerprint/LightSourceView;
  
      if-eqz p0, :cond_0
-@@ -422,6 +447,12 @@
+@@ -421,6 +447,12 @@
  .method public final turnOnLightSource()V
      .locals 1
  
@@ -101,7 +100,7 @@ diff --git a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsM
      iget-object v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mSensorInfo:Lcom/samsung/android/biometrics/app/setting/fingerprint/FingerprintSensorInfo;
  
      invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
-@@ -489,7 +520,7 @@
+@@ -488,7 +520,7 @@
      iget p1, p1, Lcom/samsung/android/biometrics/app/setting/fingerprint/DisplayBrightnessMonitor;->mCurrentBrightness:I
  
      :cond_1
@@ -110,7 +109,7 @@ diff --git a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsM
  
      const-string p1, "updateBackgroundColor: invalid brightness value, set to default"
  
-@@ -708,7 +739,7 @@
+@@ -707,7 +739,7 @@
  
      :cond_f
      :goto_6
