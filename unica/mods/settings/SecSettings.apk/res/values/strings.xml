@@ -8,6 +8,8 @@
     <string name="unica_vulkan_title">Enable Vulkan renderer</string>
     <string name="unica_vulkan_summary">Use Vulkan to render the interface after restarting.</string>
     <string name="monsterrom_name">Advanced Settings</string>
+    <string name="monsterrom_headline_title">[EXPERIMENTAL] Enable Headline Now Bar</string>
+    <string name="monsterrom_headline_summary">When enabled, the status bar is optimised for the Headline Now Bar. Restart required.</string>
     <string name="unica_games_spoof_title">Unlock higher FPS in games</string>
     <string name="unica_hma_title">Hide installed apps</string>
     <string name="monsterrom_hma_hint">Check the personal apps to hide from ordinary app queries when this switch is on. Android services, your launcher, device administrators, installers managing their own apps, and apps with full package inventory access keep their usual visibility.</string>
