@@ -1,0 +1,4 @@
+id=status_bar
+name=S21 FE headline status bar cutout alignment
+author=MonsterROM
+description=Adapted from o1s status_bar module (seventeenQPR2). Enables One UI Headline via persist.sys.unica.headline (set true in system.prop; headline is also on via AI_VERSION>=20271) and applies the taller portrait status bar height, bottom padding, and symmetric pill band so the headline pill sits over the center camera cutout on r9s. Framework min height tuned to 120px on r9s (o1s used 100px): the FE hole (y29-99) poked below the pill at 100px; at 120px the pill (y~16-104) fully contains it. Device-verified 2026-12-28.
