@@ -38,5 +38,32 @@
     <string name="unica_secure_ss_title">Allow secure screenshot</string>
     <string name="unica_ss_detection_title">Disable screen capture detection</string>
     <string name="unica_gphotos_title">Unlimited storage on Google Photos</string>
+    <string name="unica_seamless_optout_title">Keep 120 Hz in dim light</string>
+    <string name="unica_seamless_optout_summary">Pros: Eliminates 60/120 Hz gamma flicker in dark rooms. Cons: Slightly higher battery usage in dim light because the display stays at 120 Hz instead of dropping to 60 Hz. Restart required.</string>
+    <string name="monsterrom_about_title">About MonsterROM</string>
+    <string name="monsterrom_about_info_category">About this ROM</string>
+    <string name="monsterrom_about_rom_title">MonsterROM</string>
+    <string name="monsterrom_about_rom_summary">MonsterROM is a custom ROM based on One UI 9.5 and the UN1CA framework, tailored for Exynos 2100 devices. It combines the latest Galaxy S26 features and Galaxy AI with Floppy v2.0.0 with built-in KernelSU Next, OTA updates via MonsterUpdater, and customisable UI, spoofing, and privacy controls.</string>
+    <string name="monsterrom_about_credits_category">Credits</string>
+    <string name="monsterrom_credit_dev_title">aaronthetechie1</string>
+    <string name="monsterrom_credit_dev_summary">Developer &amp; maintainer of this MonsterROM fork</string>
+    <string name="monsterrom_credit_unica_title">salvogiangri</string>
+    <string name="monsterrom_credit_unica_summary">UN1CA ROM framework &amp; base</string>
+    <string name="monsterrom_credit_oneui_title">devcore94</string>
+    <string name="monsterrom_credit_oneui_summary">MonsterROM base on One UI 9.5</string>
+    <string name="monsterrom_credit_knoxpatch_title">nv2500</string>
+    <string name="monsterrom_credit_knoxpatch_summary">KnoxPatch</string>
+    <string name="monsterrom_credit_onerom_title">DaManMikey</string>
+    <string name="monsterrom_credit_onerom_summary">Privacy options from OneROM</string>
+    <string name="monsterrom_credit_twidget_title">thatjoshguy</string>
+    <string name="monsterrom_credit_twidget_summary">SESL elements inspiration from twidget</string>
+    <string name="monsterrom_credit_testers_title">Community testers</string>
+    <string name="monsterrom_credit_testers_summary">Thank you to everyone in the community who tests builds and reports feedback and bugs ❤️</string>
+    <string name="onerom_show_imei_title">Show IMEI</string>
+    <string name="onerom_show_serial_title">Show serial number</string>
+    <string name="onerom_show_phone_number_title">Show phone number</string>
+    <string name="monsterrom_build_codename">Build codename</string>
+    <string name="unica_hide_dev_title">Hide developer status</string>
+    <string name="unica_launcher_anim_type_title">Launcher animation type</string>
 </resources>
 
