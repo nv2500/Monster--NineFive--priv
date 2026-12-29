@@ -1,27 +1,35 @@
-Subject: [PATCH] Fix dim mask overlay and boost capture brightness (touch-down)
+Subject: [PATCH] Regional FOD lighting: dim surroundings during capture, boost circle only
 
-UdfpsMaskWindow.updateBackgroundColor paints a black overlay with
-alpha=getAlphaMaskLevel(platformBrightness)/255 (capped 0.93).
-On stock r9s the panel driver boosts actual brightness to
-mask_brightness (486) while the mask window is present and the
-alpha compensates perceived brightness. In the S26 services/SF
-combo actual_mask_brightness stays 0, so the overlay just dims
-the whole lockscreen/AOD (alpha 0.93 flash when the brightness
-file reads 0 at mask show, ~0.67 steady state). Dark-ambient
-AOD captures also fail because the sensor only gets platform
-brightness (12-56).
+Stock r9s achieves regional-looking FOD illumination without LHBM
+(FF LOCAL_HBM=0, SELFMASK_VERSION=0): panel globally boosted to
+mask_brightness while the mask window is present, black mask alpha
+compensates perceived brightness, and LightSourceView draws an
+opaque circle at the sensor on touch-down. In the S26 SF/HWC combo
+the driver mask mode never triggers (actual_mask_brightness stays
+0), so the earlier alpha=0 + global boost combo flashed the whole
+screen during capture.
 
-Fix (device-verified on r9s):
-- Treat brightness 0 as invalid (same 0x7f default as <0):
-  if-gtz instead of if-gez.
-- Force mask alpha to 0 (cap 0.93f -> 0): no dim overlay; the
-  fingerprint icon renders at normal brightness.
-- New mScreenBrightness field: getLayoutParams applies it as
-  LayoutParams.screenBrightness when > 0. turnOnLightSource
-  (touch-down) sets 1.0 + updateViewLayout (WindowManager
-  brightness override, honored in ON state); turnOffLightSource
-  clears it. DOZE coverage comes from the services patch
-  (touch-down sysfs pulse).
+This revision (device-verified on r9s):
+- Brightness 0 treated as invalid (same 0x7f default as <0).
+- updateBackgroundColor alpha select replaces stock
+  min(0.93, formula): while boost is active
+  (mScreenBrightness>0) alpha=0.97 (surroundings at 3% of boosted
+  panel), otherwise alpha=0 (icon display unchanged, no dimming).
+- turnOnLightSource (touch-down): mScreenBrightness=0.5 (WM
+  override; 0.5 not 1.0 halves the ON-state flash, capture still
+  reliable), updateBackgroundColor(-1) BEFORE updateViewLayout so
+  the alpha applies before the boost frame, then the stock
+  LightSourceView circle draws at boosted panel brightness.
+  DOZE coverage from the services sysfs pulse (blinded by the
+  alpha select regardless of the brightness file value).
+- turnOffLightSource: clears mScreenBrightness + updateViewLayout.
+  Alpha intentionally stays 0.97 until the mask hides / next
+  turnOnHBM recomputes it, avoiding a bright frame between
+  touch-up and mask hide.
+
+Result: AOD capture lights only the sensor circle (surroundings
+near-black); ON lockscreen flash roughly halved vs 1.0 override
+(layers above the mask window still brighten briefly, as on stock).
 
 Target: SM-S947B (One UI 9.5 / SDK 37) as decoded by the project
 build (scripts/apktool.sh --no-debug-info).
@@ -29,6 +37,7 @@ Java/Smali only; stock r9s fingerprint HAL untouched.
 
 ---
 diff --git a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow.smali b/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow.smali
+index 4b231ca..bd15374 100644
 --- a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow.smali
 +++ b/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow.smali
 @@ -22,6 +22,8 @@
@@ -87,20 +96,24 @@ diff --git a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsM
      iget-object p0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mLightSourceSurfaceView:Lcom/samsung/android/biometrics/app/setting/fingerprint/LightSourceView;
  
      if-eqz p0, :cond_0
-@@ -421,6 +447,12 @@
+@@ -421,6 +447,16 @@
  .method public final turnOnLightSource()V
      .locals 1
  
-+    const/high16 v0, 0x3f800000    # 1.0f
++    const/high16 v0, 0x3f000000    # 0.5f
 +
 +    iput v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mScreenBrightness:F
++
++    const/4 v0, -0x1
++
++    invoke-virtual {p0, v0}, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->updateBackgroundColor(I)V
 +
 +    invoke-virtual {p0}, Lcom/samsung/android/biometrics/app/setting/SysUiWindow;->updateViewLayout()V
 +
      iget-object v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mSensorInfo:Lcom/samsung/android/biometrics/app/setting/fingerprint/FingerprintSensorInfo;
  
      invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
-@@ -488,7 +520,7 @@
+@@ -488,7 +524,7 @@
      iget p1, p1, Lcom/samsung/android/biometrics/app/setting/fingerprint/DisplayBrightnessMonitor;->mCurrentBrightness:I
  
      :cond_1
@@ -109,12 +122,29 @@ diff --git a/smali/com/samsung/android/biometrics/app/setting/fingerprint/UdfpsM
  
      const-string p1, "updateBackgroundColor: invalid brightness value, set to default"
  
-@@ -707,7 +739,7 @@
+@@ -707,11 +743,22 @@
  
      :cond_f
      :goto_6
 -    const v3, 0x3f6e147b    # 0.93f
-+    const/4 v3, 0x0
++    iget v3, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mScreenBrightness:F
++
++    const/4 v4, 0x0
  
-     invoke-static {v3, v0}, Ljava/lang/Math;->min(FF)F
+-    invoke-static {v3, v0}, Ljava/lang/Math;->min(FF)F
++    cmpl-float v3, v3, v4
+ 
+-    move-result v0
++    if-gtz v3, :cond_m97
++
++    const/4 v0, 0x0
++
++    goto :goto_malpha_done
++
++    :cond_m97
++    const v0, 0x3f7ae148    # 0.97f
++
++    :goto_malpha_done
+ 
+     mul-float/2addr v6, v0
  

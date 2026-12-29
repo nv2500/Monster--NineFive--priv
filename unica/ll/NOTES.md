@@ -227,6 +227,33 @@ override) and DOZE (sysfs pulse); unlock succeeds in
 dark ambient; brief ~2s flash at touch (user accepted
 after shortening from ~4.6s). Patches apply-checked
 build-style + re-apply byte-identical vs tested decode.
+REGIONAL REVISION 2026-12-28 (device-verified): stock
+r9s has NO hardware LHBM (FF LOCAL_HBM=0 +
+SELFMASK_VERSION=0 on stock and S26; no local_hbm /
+lhbm_mode_set sysfs node on device) — its regional
+effect is software: global mask boost + alpha
+compensation + LightSourceView circle. Rev2 attempt
+(restore stock alpha formula + boost at mask-show)
+still flashed surroundings ~3x platform and flashed
+the lockscreen pre-touch — rejected. Final shipped
+form: BioSet 0003 alpha select (0.97 while boost
+active, else 0; no boost/dim at icon display), WM
+override 0.5 applied AFTER alpha at touch-down only;
+services 0003 saved-brightness made static +
+monsterRestoreBoost() called from
+SemFingerprintAuthenticationClient.onAuthenticated
+(restore at auth completion kills the post-unlock
+splash; pulse keeps running otherwise ~2s). Verified:
+AOD lights circle only, dark unlock OK; ON flash
+halved (above-mask keyguard layers still brighten
+briefly during capture, stock-like; WM0.5 test
+accept=9 reject=2); auth-complete restore in logs.
+Patches regenerated vs pristine fw files, scratch
+apply + byte-identical verified, build-style
+apply-check OK on pristine decodes (decodes restored
+pristine, work_dir jars restored services 31cf26ac /
+BioSet eae8e0cb; device runs equivalent test builds
+services d84e4b65 incl. face bridge, BioSet 0d02b188).
 SecSettings 0001 patch is apply+assemble-verified only, not
 yet device-tested. Module `disable` file removed 2026-12-28.
 

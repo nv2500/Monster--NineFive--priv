@@ -1,4 +1,4 @@
-Subject: [PATCH] Boost panel brightness at FOD touch-down (DOZE pulse)
+Subject: [PATCH] Boost panel brightness at FOD touch-down (DOZE pulse), restore on auth completion
 
 The S26 SurfaceFlinger/HWC stack never triggers the r9s panel
 driver mask-brightness mode (actual_mask_brightness stays 0),
@@ -14,12 +14,19 @@ reapplies its own value within ~100ms; the panel driver also
 ramps toward the target slowly) for up to 40 iterations
 (~2s), then restores the saved value. cmd8 release (sub != 1)
 restores early if it ever arrives. The companion BioSet patch
-forces mask alpha 0 and uses the WindowManager override in
-ON state; this pulse covers DOZE.
+forces mask alpha ~0.97 during capture (regional circle-only
+lighting) and uses the WindowManager override in ON state;
+this pulse covers DOZE. Saved brightness is now a static field
+with monsterRestoreBoost() called from
+SemFingerprintAuthenticationClient.onAuthenticated, so the
+panel is restored immediately on auth completion instead of
+flashing the post-unlock screen until pulse timeout (the
+runnable stops when the static field is cleared).
 
 Device-verified on r9s: panel reaches 486 during capture,
-dark-ambient AOD unlock succeeds, brightness restored after
-(~2s), no VerifyError (fresh locals v3-v5 in the boost block;
+dark-ambient AOD unlock succeeds with circle-only lighting,
+brightness restored at auth completion (no post-unlock splash),
+no VerifyError (fresh locals v3-v5 in the boost block;
 SemFpOpticalClient approach tried first failed verification
 by clobbering the live session-command register).
 
@@ -28,26 +35,15 @@ build (scripts/apktool.sh --no-debug-info).
 Java/Smali only; stock r9s fingerprint HAL untouched.
 
 ---
-diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl.smali b/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl.smali
---- a/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl.smali
-+++ b/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl.smali
-@@ -8,6 +8,8 @@
- 
- # instance fields
- .field mAodController:Lcom/android/server/biometrics/sensors/fingerprint/SemFpAodController;
-+
-+.field public mMonsterSavedBrightness:Ljava/lang/String;
- 
- .field public mBootPhase:I
- 
 diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/FingerprintService$1.smali b/smali/com/android/server/biometrics/sensors/fingerprint/FingerprintService$1.smali
+index 1f4bf91..a5a4b5c 100644
 --- a/smali/com/android/server/biometrics/sensors/fingerprint/FingerprintService$1.smali
 +++ b/smali/com/android/server/biometrics/sensors/fingerprint/FingerprintService$1.smali
 @@ -3788,6 +3788,76 @@
  
      invoke-virtual/range {v10 .. v16}, Lcom/android/server/biometrics/SemBiometricBoostingManager;->acquireDvfs(Landroid/content/Context;IILjava/lang/String;II)V
  
-+    iget-object v11, v5, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
++    sget-object v11, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
 +
 +    if-eqz v11, :cond_mboost
 +
@@ -76,7 +72,7 @@ diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/Fingerprint
 +
 +    move-result-object v12
 +
-+    iput-object v12, v5, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
++    sput-object v12, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
 +
 +    new-instance v11, Ljava/io/File;
 +
@@ -104,7 +100,7 @@ diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/Fingerprint
 +
 +    invoke-static {v12, v13}, Landroid/util/Slog;->d(Ljava/lang/String;Ljava/lang/String;)I
 +
-+    iget-object v12, v5, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
++    sget-object v12, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
 +
 +    new-instance v11, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl$MonsterBoostRunnable;
 +
@@ -124,7 +120,7 @@ diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/Fingerprint
  
      invoke-virtual {v0, v1, v2}, Lcom/android/server/biometrics/SemBiometricBoostingManager;->release(Landroid/content/Context;I)V
  
-+    iget-object v0, v5, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
++    sget-object v0, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
 +
 +    if-eqz v0, :cond_mrestore
 +
@@ -133,7 +129,7 @@ diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/Fingerprint
 +    :cond_mrestore
 +    const/4 v1, 0x0
 +
-+    iput-object v1, v5, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
++    sput-object v1, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
 +
 +    new-instance v1, Ljava/io/File;
 +
@@ -161,6 +157,7 @@ diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/Fingerprint
      :pswitch_6
 diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl$MonsterBoostRunnable.smali b/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl$MonsterBoostRunnable.smali
 new file mode 100644
+index 0000000..ddfd807
 --- /dev/null
 +++ b/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl$MonsterBoostRunnable.smali
 @@ -0,0 +1,110 @@
@@ -200,7 +197,7 @@ new file mode 100644
 +
 +    iget-object v0, p0, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl$MonsterBoostRunnable;->f$0:Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;
 +
-+    iget-object v1, v0, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
++    sget-object v1, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
 +
 +    if-eqz v1, :cond_done
 +
@@ -248,7 +245,7 @@ new file mode 100644
 +
 +    const/4 v2, 0x0
 +
-+    iput-object v2, v0, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
++    sput-object v2, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
 +
 +    new-instance v2, Ljava/io/File;
 +
@@ -274,3 +271,68 @@ new file mode 100644
 +    :cond_done
 +    return-void
 +.end method
+diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl.smali b/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl.smali
+index c89443b..8486731 100644
+--- a/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl.smali
++++ b/smali/com/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl.smali
+@@ -9,6 +9,8 @@
+ # instance fields
+ .field mAodController:Lcom/android/server/biometrics/sensors/fingerprint/SemFpAodController;
+ 
++.field public static mMonsterSavedBrightness:Ljava/lang/String;
++
+ .field public mBootPhase:I
+ 
+ .field public mCaptureStartedTime:J
+@@ -1162,3 +1164,38 @@
+     :cond_0
+     return-void
+ .end method
++
++.method public static monsterRestoreBoost()V
++    .locals 4
++
++    sget-object v0, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
++
++    if-eqz v0, :cond_mdone
++
++    const/4 v1, 0x0
++
++    sput-object v1, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
++
++    new-instance v1, Ljava/io/File;
++
++    const-string v2, "/sys/class/lcd/panel/device/backlight/panel/brightness"
++
++    invoke-direct {v1, v2}, Ljava/io/File;-><init>(Ljava/lang/String;)V
++
++    sget-object v2, Ljava/nio/charset/StandardCharsets;->UTF_8:Ljava/nio/charset/Charset;
++
++    invoke-virtual {v0, v2}, Ljava/lang/String;->getBytes(Ljava/nio/charset/Charset;)[B
++
++    move-result-object v0
++
++    invoke-static {v1, v0}, Lcom/android/server/biometrics/SemUtils;->writeFile(Ljava/io/File;[B)V
++
++    const-string v1, "MonsterROM_FodBoost"
++
++    const-string v2, "panel brightness restored (auth complete)"
++
++    invoke-static {v1, v2}, Landroid/util/Slog;->d(Ljava/lang/String;Ljava/lang/String;)I
++
++    :cond_mdone
++    return-void
++.end method
+diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/aidl/SemFingerprintAuthenticationClient.smali b/smali/com/android/server/biometrics/sensors/fingerprint/aidl/SemFingerprintAuthenticationClient.smali
+index ff811f4..692bfec 100644
+--- a/smali/com/android/server/biometrics/sensors/fingerprint/aidl/SemFingerprintAuthenticationClient.smali
++++ b/smali/com/android/server/biometrics/sensors/fingerprint/aidl/SemFingerprintAuthenticationClient.smali
+@@ -2035,6 +2035,8 @@
+     return-void
+ 
+     :cond_1
++    invoke-static {}, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->monsterRestoreBoost()V
++
+     new-instance v1, Ljava/lang/StringBuilder;
+ 
+     const-string/jumbo v5, "fp_auth_result: "
