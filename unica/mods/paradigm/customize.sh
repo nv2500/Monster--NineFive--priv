@@ -86,7 +86,14 @@ if [ "$SOURCE_PLATFORM_SDK_VERSION" = "37" ]; then
     PARADIGM_SOURCE_FIRMWARE_PATH="$(cut -d "/" -f 1 -s <<< "$SOURCE_FIRMWARE")_$(cut -d "/" -f 2 -s <<< "$SOURCE_FIRMWARE")"
     PARADIGM_AI_VERSION="$(GET_FLOATING_FEATURE_CONFIG "$FW_DIR/$PARADIGM_SOURCE_FIRMWARE_PATH/system/system/etc/floating_feature.xml" "SEC_FLOATING_FEATURE_COMMON_CONFIG_AI_VERSION")"
     [[ "$PARADIGM_AI_VERSION" =~ ^[0-9]+$ ]] || ABORT "Source AI version is missing or invalid"
-    SET_FLOATING_FEATURE_CONFIG "SEC_FLOATING_FEATURE_COMMON_CONFIG_AI_VERSION" "$PARADIGM_AI_VERSION"
+    # Never downgrade an AI_VERSION already bumped by an earlier module
+    # (e.g. the galaxy_ai HoneyBoard/SmartSuggestions v3 path on SDK 37).
+    PARADIGM_CURRENT_AI_VERSION="$(GET_FLOATING_FEATURE_CONFIG "$WORK_DIR/system/system/etc/floating_feature.xml" "SEC_FLOATING_FEATURE_COMMON_CONFIG_AI_VERSION")"
+    [[ "$PARADIGM_CURRENT_AI_VERSION" =~ ^[0-9]+$ ]] || PARADIGM_CURRENT_AI_VERSION=0
+    if [ "$PARADIGM_CURRENT_AI_VERSION" -lt "$PARADIGM_AI_VERSION" ]; then
+        SET_FLOATING_FEATURE_CONFIG "SEC_FLOATING_FEATURE_COMMON_CONFIG_AI_VERSION" "$PARADIGM_AI_VERSION"
+    fi
+    unset PARADIGM_CURRENT_AI_VERSION
     ADD_TO_WORK_DIR "$SOURCE_FIRMWARE" "system" "system/app/SketchBook/SketchBook.apk" 0 0 644 "u:object_r:system_file:s0"
     unset PARADIGM_AI_VERSION PARADIGM_SOURCE_FIRMWARE_PATH
 else
@@ -143,7 +150,6 @@ if [ "$SOURCE_PLATFORM_SDK_VERSION" = "37" ]; then
     ADD_TO_WORK_DIR "$SOURCE_FIRMWARE" "system" "system/etc/sysconfig/preinstalled-packages-com.samsung.android.smartsuggestions.xml" 0 0 644 "u:object_r:system_file:s0"
     ADD_TO_WORK_DIR "$SOURCE_FIRMWARE" "system" "system/etc/sysconfig/samsungsmartsuggestions.xml" 0 0 644 "u:object_r:system_file:s0"
     ADD_TO_WORK_DIR "$SOURCE_FIRMWARE" "system" "system/priv-app/SamsungSmartSuggestions/SamsungSmartSuggestions.apk" 0 0 644 "u:object_r:system_file:s0"
-    SET_FLOATING_FEATURE_CONFIG "SEC_FLOATING_FEATURE_FRAMEWORK_SUPPORT_PERSONALIZED_DATA_CORE" "TRUE"
 else
     # Now brief
     # Requires SEC_FLOATING_FEATURE_COMMON_CONFIG_AI_VERSION >= 20251
@@ -163,7 +169,6 @@ if [ "$SOURCE_PLATFORM_SDK_VERSION" = "37" ]; then
     ADD_TO_WORK_DIR "$SOURCE_FIRMWARE" "system" "system/etc/permissions/privapp-permissions-com.samsung.mediasearch.xml" 0 0 644 "u:object_r:system_file:s0"
     # ADD_TO_WORK_DIR "$SOURCE_FIRMWARE" "system" "system/etc/sysconfig/preinstalled-packages-com.samsung.mediasearch.xml" 0 0 644 "u:object_r:system_file:s0"
     ADD_TO_WORK_DIR "$SOURCE_FIRMWARE" "system" "system/priv-app/MediaSearch/MediaSearch.apk" 0 0 644 "u:object_r:system_file:s0"
-    SET_FLOATING_FEATURE_CONFIG "SEC_FLOATING_FEATURE_MSCH_SUPPORT_NLSEARCH" "TRUE"
 else
     # Semantic search
     # Requires SEC_FLOATING_FEATURE_COMMON_CONFIG_AI_VERSION >= 20251
