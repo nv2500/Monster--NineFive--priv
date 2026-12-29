@@ -229,3 +229,64 @@ after shortening from ~4.6s). Patches apply-checked
 build-style + re-apply byte-identical vs tested decode.
 SecSettings 0001 patch is apply+assemble-verified only, not
 yet device-tested. Module `disable` file removed 2026-12-28.
+
+## #7 SystemUI plugin dexopt context discarded by ART — DEFERRED (revisit on stable One UI 9.5)
+Found via CyberK report (2026-12-28); device-tested, fix
+attempted and abandoned (see below). Current base is One UI
+9.5 beta 3.5-era; recheck when Samsung ships stable 9.5.
+Claim: Samsung loads SystemUI plugins (LockStar, QuickStar,
+NavStar, MultiStar, AOD, facewidget...) in a way Android
+doesn't support, so ART discards their precompiled code and
+re-verifies/interprets them on every SystemUI start.
+VERIFIED, mechanism precisely:
+- Both loader sites hand-roll `new PathClassLoader(...)`
+  instead of `ClassLoaderFactory`:
+  `PluginInstance$PluginFactory.createClassLoader()` (AOSP
+  side) and `SPluginManagerImpl.getClassLoader()` (Samsung
+  side), each parented on a custom `ClassLoaderFilter`.
+- The filter is the fatal part, worse than the hand-rolled
+  PCL: ART native `CreateInfoFromClassLoader` requires every
+  loader in the chain to be exact-class PCL/DLC/InMemory
+  (subclasses rejected); one custom loader -> context
+  creation fails -> oat rejected. PMS-side
+  `DexoptUtils.processContextForDexLoad` likewise returns
+  null on any invalid loader name -> context never recorded
+  -> bgdexopt never compiles a SystemUI-context oat.
+- Evidence: LockStar oat is compiled speed-profile for its
+  own app context (oatdump classpath PCL[]{sharedlibs});
+  own process maps base.art, SystemUI maps only base.apk
+  (no odex/vdex/art). `--secondary-dex` produces nothing.
+Attempted fix (device-tested 2026-12-28, then reverted):
+factory loader via
+`ClassLoaderFactory.createClassLoader(dex, lib, parent,
+"dalvik.system.PathClassLoader", null, null)` (name is the
+FQCN on this ART, not "PCL"; 6-arg invoke needs
+invoke-static/range; SPlugin site needs .locals 4->7) with
+parent = SystemUI's real app classloader (valid PCL chain,
+interface identity preserved). Result: LockStar base.vdex
+mapped in SystemUI (quickened dex finally usable) — but
+dropping the filter breaks plugins that bundle R8-obfuscated
+kotlin/androidx, since parent-first resolution binds them to
+host copies:
+- AODService: NoSuchFieldError kotlin.Unit.a (host: INSTANCE)
+  — shimmed by adding alias field `a` to SystemUI kotlin/Unit
+  (initialized to the singleton); AOD then loaded.
+- Next cascade: AODService VerifyError (its obfuscated
+  androidx.lifecycle.j vs host MutableLiveData split-brain);
+  LockStar: NoSuchMethodError LazyKt.lazy. Each shim reveals
+  the next skew — whack-a-mole, not shippable.
+- Delegate-last alternative also dead: plugins bundle the
+  interface classes themselves (com.android.systemui.plugins.*
+  / splugins.* present in their dexes), so child-first loads
+  split-identity copies -> ClassCastException.
+Conclusion: no clean fix until plugins ship without bundled
+obfuscated libs (or ART tolerates custom filter loaders).
+Device restored to stock SystemUI (89613880...), decode
+pristine, no repo changes. REVISIT on stable One UI 9.5:
+re-decompile AODService/LockStar and check (a) loader sites
+unchanged?, (b) kotlin/androidx still bundled+obfuscated?
+(/Unit field name/, LazyKt presence). If Samsung de-obfuscated
+or de-bundled, re-apply the factory+de-filter patch above
+(Unit.a shim may still be needed) and verify via
+/proc/<sysui>/maps (plugin vdex/odex mapped) + plugin load
+logs. Test artifacts (may be stale): /tmp/opencode/systemui-clf/.
