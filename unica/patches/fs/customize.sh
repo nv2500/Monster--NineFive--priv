@@ -1,5 +1,6 @@
 # [
-PARTITIONS_LIST="system vendor product system_ext odm vendor_dlkm odm_dlkm system_dlkm"
+PARTITIONS_LIST="vendor product system_ext odm vendor_dlkm odm_dlkm system_dlkm"
+SYSTEM_FS_TYPE="${TARGET_OS_FILE_SYSTEM_TYPE_SYSTEM:-$TARGET_OS_FILE_SYSTEM_TYPE}"
 
 PATCH_FSTAB()
 {
@@ -10,8 +11,8 @@ PATCH_FSTAB()
             continue
         fi
         if sed -E -i \
-            -e "/^[^[:space:]]+[[:space:]]+\/(${PARTITIONS_LIST// /|})[[:space:]]+/ s/^([^[:space:]]+[[:space:]]+[^[:space:]]+)[[:space:]]+[^[:space:]]+[[:space:]]+/\1\t$TARGET_OS_FILE_SYSTEM_TYPE\t/" \
-            -e "/^[^[:space:]]+[[:space:]]+\/(${PARTITIONS_LIST// /|})[[:space:]]+/ s/^([^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+)[[:space:]]+[^[:space:]]+[[:space:]]+/\1\tro\t/" \
+            -e "/^[^[:space:]]+[[:space:]]+\/system[[:space:]]+/ s/^([^[:space:]]+[[:space:]]+\/system)[[:space:]]+[^[:space:]]+/\1\t$SYSTEM_FS_TYPE/" \
+            -e "/^[^[:space:]]+[[:space:]]+\/(${PARTITIONS_LIST// /|})[[:space:]]+/ s/^([^[:space:]]+[[:space:]]+\/(${PARTITIONS_LIST// /|}))[[:space:]]+[^[:space:]]+/\1\t$TARGET_OS_FILE_SYSTEM_TYPE/" \
             "$f"; then
             LOG "- Patching $(sed -e "s|$WORK_DIR||g" -e "s|$TMP_DIR/out/ramdisk_extracted|$BOOT_FILE|g" <<< "$f")"
         fi
@@ -86,5 +87,5 @@ fi
 
 EVAL "rm -rf \"$TMP_DIR\""
 
-unset PARTITIONS_LIST BOOT_FILE MKBOOTIMG_ARGS RAMDISK_FILE RAMDISK_FORMAT
+unset PARTITIONS_LIST SYSTEM_FS_TYPE BOOT_FILE MKBOOTIMG_ARGS RAMDISK_FILE RAMDISK_FORMAT
 unset -f PATCH_FSTAB

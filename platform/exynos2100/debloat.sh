@@ -25,7 +25,11 @@ SYSTEM_DEBLOAT+="
 system/priv-app/GameDriver-EX2600
 "
 
-# more debloat for fitting ext4
+# more debloat for fitting ext4: only needed when every partition is
+# uncompressed. With non-system partitions on EROFS the freed space
+# (product+vendor ~1 GB on r9s) makes this unnecessary, so the apps
+# stay in system.
+if [ "$TARGET_OS_FILE_SYSTEM_TYPE" != "erofs" ]; then
 SYSTEM_DEBLOAT+="
 system/app/BixbyWakeup
 system/app/SamsungTTS
@@ -39,3 +43,4 @@ system/priv-app/Bixby
 system/priv-app/BixbyInterpreter
 system/priv-app/SecMyFiles2020
 "
+fi
