@@ -17,42 +17,36 @@ Also set the optical samsungFlags bits on the shade window
 (CentralSurfacesImpl 0x20000, shade helper 0x60000) and restore the
 optical display-size gate in DeviceState.isCapturedBlurAllowed.
 
-Skipped from the 8.0 patch as already present/restructured in 9.5:
+Cross-checked against the SM-S741B (S26 FE, One UI 9.0) optical
+firmware, whose native implementation this now mirrors site for
+site: add/removeMaskView bodies and the handleFingerprint-
+Authenticated, requestSessionClose, setUnlockingKeyguard,
+updateFingerprintListeningState (+lambda), canned-unlock, shade
+window flag (0x20000/0x60000) and DeviceState sites are verbatim
+FE. Sites added from FE that the 8.0-derived patch lacked:
+handleFaceAuthenticated (remove mask unless face-stay-on-lock)
+and the unconditional remove in the onAuthenticationSucceeded
+handler. The KeyguardViewMediator site from the 8.0 patch is
+dropped: FE 9.0 has no mask call there (idempotent, but not in
+the real implementation).
+
+Skipped as already present/restructured in 9.5:
 DeviceType.isOpticalFingerprintSupported (already correct),
 KeyguardFastBioUnlockController.isFingerprintUnlocked (exists),
-GlobalActionFeatures FINGERPRINT_IN_DISPLAY (in-display already
-true), handleFaceAuthenticated mask site and the fingerprint-error
-string choice (methods restructured; stock message kept).
+GlobalActionFeatures FINGERPRINT_IN_DISPLAY (FE checks
+IN_DISPLAY||OPTICAL; in-display already true on r9s), and the
+handleFingerprintError optical string choice (FE selects
+kg_finger_print_optical_sensor_with_recalibration_error_message
+for error 1001, but 9.5 dropped that string resource entirely;
+stock ultrasonic message kept).
 
 Target: SM-S947B (One UI 9.5 / SDK 37) as decoded by the project build
 (scripts/apktool.sh --no-debug-info). Ported from the One UI 8.0
-optical_fod patch set in unica/patches/product_feature/fingerprint/.
+optical_fod patch set in unica/patches/product_feature/fingerprint/
+and re-validated against SM-S741B (One UI 9.0) optical firmware.
 Java/Smali only; stock r9s fingerprint HAL untouched.
 
 ---
-diff --git a/smali_classes4/com/android/systemui/LsRune.smali b/smali_classes4/com/android/systemui/LsRune.smali
---- a/smali_classes4/com/android/systemui/LsRune.smali
-+++ b/smali_classes4/com/android/systemui/LsRune.smali
-@@ -144,6 +144,8 @@
- 
- .field public static final SECURITY_FINGERPRINT_IN_DISPLAY:Z
- 
-+.field public static final SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
-+
- .field public static final SECURITY_HAPTIC_FEEDBACK_ON_DC_MOTOR:Z
- 
- .field public static final SECURITY_LAYERED_BOUNCER_BLUR:Z
-@@ -751,6 +753,10 @@
- 
-     sput-boolean v3, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY:Z
- 
-+    const/4 v3, 0x1
-+
-+    sput-boolean v3, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
-+
-     const-string/jumbo v7, "SEC_FLOATING_FEATURE_BIOAUTH_CONFIG_FINGERPRINT_FEATURES"
- 
-     const-string/jumbo v15, "capacitive_home_tablet"
 diff --git a/smali/com/android/keyguard/KeyguardSecUpdateMonitor.smali b/smali/com/android/keyguard/KeyguardSecUpdateMonitor.smali
 --- a/smali/com/android/keyguard/KeyguardSecUpdateMonitor.smali
 +++ b/smali/com/android/keyguard/KeyguardSecUpdateMonitor.smali
@@ -120,7 +114,29 @@ diff --git a/smali/com/android/keyguard/KeyguardSecUpdateMonitorImpl.smali b/sma
  .method public final checkValidPrevCredentialType()Z
      .locals 2
  
-@@ -5664,6 +5699,30 @@
+@@ -5232,6 +5267,21 @@
+ 
+     invoke-virtual {v0, v1}, Landroid/util/SparseIntArray;->delete(I)V
+ 
++    sget-boolean v0, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
++
++    if-eqz v0, :cond_opt_hface
++
++    iget-object v0, p0, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->mSettingsHelper:Lcom/android/systemui/util/SettingsHelper;
++
++    invoke-virtual {v0}, Lcom/android/systemui/util/SettingsHelper;->isEnabledFaceStayOnLock()Z
++
++    move-result v0
++
++    if-nez v0, :cond_opt_hface
++
++    invoke-virtual {p0}, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->removeMaskViewForOpticalFpSensor()V
++
++    :cond_opt_hface
+     sget-boolean v0, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY:Z
+ 
+     if-eqz v0, :cond_0
+@@ -5664,6 +5714,30 @@
  
      invoke-virtual {v0, v1}, Landroid/util/SparseIntArray;->delete(I)V
  
@@ -151,7 +167,22 @@ diff --git a/smali/com/android/keyguard/KeyguardSecUpdateMonitorImpl.smali b/sma
      sget-boolean v0, Lcom/android/systemui/LsRune;->SECURITY_SUB_DISPLAY_COVER:Z
  
      if-eqz v0, :cond_0
-@@ -13171,6 +13230,37 @@
+@@ -8557,7 +8631,13 @@
+ 
+     invoke-virtual {v0, v13, v11}, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->handleFingerprintAuthenticated(IZ)V
+ 
+-    sget-object v11, Lcom/android/systemui/LsRune;->VALUE_SUB_DISPLAY_POLICY:Ljava/lang/String;
++    sget-boolean v11, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
++
++    if-eqz v11, :cond_opt_oas
++
++    invoke-virtual {v0}, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->removeMaskViewForOpticalFpSensor()V
++
++    :cond_opt_oas
+ 
+     iget-object v11, v0, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->mFastUnlockController:Lcom/android/systemui/keyguard/KeyguardFastBioUnlockController;
+ 
+@@ -13171,6 +13251,37 @@
      return-void
  .end method
  
@@ -189,30 +220,28 @@ diff --git a/smali/com/android/keyguard/KeyguardSecUpdateMonitorImpl.smali b/sma
  .method public final reportFailedBiometricUnlockAttempt(I)V
      .locals 9
  
-@@ -13435,8 +13525,13 @@
+@@ -13435,8 +13546,13 @@
  
      if-eqz v0, :cond_0
  
 -    sget-object v0, Lcom/android/systemui/LsRune;->VALUE_SUB_DISPLAY_POLICY:Ljava/lang/String;
--
 +    sget-boolean v0, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
 +
 +    if-eqz v0, :cond_opt_rsc
 +
 +    invoke-virtual {p0}, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->removeMaskViewForOpticalFpSensor()V
-+
+ 
 +    :cond_opt_rsc
      invoke-virtual {p0}, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->stopListeningForFingerprint()V
  
      goto :goto_0
-@@ -14897,8 +14992,13 @@
+@@ -14897,8 +15013,13 @@
  
      invoke-virtual {p0, p1}, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->stopListeningForFace(Lcom/android/systemui/deviceentry/shared/FaceAuthUiEvent;)V
  
 -    sget-object p1, Lcom/android/systemui/LsRune;->VALUE_SUB_DISPLAY_POLICY:Ljava/lang/String;
--
 +    sget-boolean p1, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
-+
+ 
 +    if-eqz p1, :cond_opt_suk
 +
 +    invoke-virtual {p0}, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->removeMaskViewForOpticalFpSensor()V
@@ -221,7 +250,7 @@ diff --git a/smali/com/android/keyguard/KeyguardSecUpdateMonitorImpl.smali b/sma
      new-instance p1, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl$$ExternalSyntheticLambda9;
  
      const/4 v0, 0x2
-@@ -18390,6 +18490,17 @@
+@@ -18390,6 +18511,17 @@
  
      if-ne p1, v3, :cond_7
  
@@ -239,7 +268,7 @@ diff --git a/smali/com/android/keyguard/KeyguardSecUpdateMonitorImpl.smali b/sma
      invoke-virtual {p0}, Lcom/android/keyguard/KeyguardSecUpdateMonitorImpl;->stopListeningForFingerprint()V
  
      goto :goto_3
-@@ -18399,9 +18510,51 @@
+@@ -18399,9 +18531,51 @@
  
      if-ne p1, v3, :cond_6
  
@@ -333,6 +362,110 @@ diff --git a/smali/com/android/keyguard/KeyguardSecUpdateMonitorImpl$$ExternalSy
      return-void
  
      :pswitch_8
+diff --git a/smali_classes2/com/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl$playCannedUnlockAnimation$5.smali b/smali_classes2/com/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl$playCannedUnlockAnimation$5.smali
+--- a/smali_classes2/com/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl$playCannedUnlockAnimation$5.smali
++++ b/smali_classes2/com/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl$playCannedUnlockAnimation$5.smali
+@@ -174,8 +174,27 @@
+ 
+     invoke-static {v6, v5}, Lcom/android/systemui/keyguard/Log;->d(Ljava/lang/String;Ljava/lang/String;)V
+ 
+-    sget-object v5, Lcom/android/systemui/LsRune;->VALUE_SUB_DISPLAY_POLICY:Ljava/lang/String;
++    sget-boolean v5, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
+ 
++    if-eqz v5, :cond_opt_lu
++
++    move-object v5, v0
++
++    iget-object v5, v5, Lcom/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl;->keyguardViewMediatorLazy:Ldagger/Lazy;
++
++    invoke-interface {v5}, Ldagger/Lazy;->get()Ljava/lang/Object;
++
++    move-result-object v5
++
++    check-cast v5, Lcom/android/systemui/keyguard/KeyguardViewMediator;
++
++    iget-object v5, v5, Lcom/android/systemui/keyguard/KeyguardViewMediator;->mHelper:Lcom/android/systemui/keyguard/KeyguardViewMediatorHelperImpl;
++
++    iget-object v5, v5, Lcom/android/systemui/keyguard/KeyguardViewMediatorHelperImpl;->updateMonitor:Lcom/android/keyguard/KeyguardUpdateMonitor;
++
++    invoke-interface {v5}, Lcom/android/keyguard/KeyguardSecUpdateMonitor;->removeMaskViewForOpticalFpSensor()V
++
++    :cond_opt_lu
+     new-instance v5, Ljava/lang/StringBuilder;
+ 
+     const-string/jumbo v7, "playUnlockAnimation: route="
+diff --git a/smali_classes3/com/android/systemui/shade/SecNotificationShadeWindowControllerHelperImpl.smali b/smali_classes3/com/android/systemui/shade/SecNotificationShadeWindowControllerHelperImpl.smali
+--- a/smali_classes3/com/android/systemui/shade/SecNotificationShadeWindowControllerHelperImpl.smali
++++ b/smali_classes3/com/android/systemui/shade/SecNotificationShadeWindowControllerHelperImpl.smali
+@@ -732,6 +732,19 @@
+ 
+     invoke-virtual {v1, v2}, Landroid/view/WindowManager$LayoutParams;->semAddExtensionFlags(I)V
+ 
++    sget-boolean v2, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
++
++    if-eqz v2, :cond_opt_shade
++
++    iget v2, v1, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
++
++    const/high16 v3, 0x60000
++
++    or-int/2addr v2, v3
++
++    iput v2, v1, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
++
++    :cond_opt_shade
+     iget v2, v1, Landroid/view/WindowManager$LayoutParams;->screenOrientation:I
+ 
+     iget-object v3, p0, Lcom/android/systemui/shade/SecNotificationShadeWindowControllerHelperImpl;->pluginAODManagerLazy:Ldagger/Lazy;
+diff --git a/smali_classes4/com/android/systemui/LsRune.smali b/smali_classes4/com/android/systemui/LsRune.smali
+--- a/smali_classes4/com/android/systemui/LsRune.smali
++++ b/smali_classes4/com/android/systemui/LsRune.smali
+@@ -144,6 +144,8 @@
+ 
+ .field public static final SECURITY_FINGERPRINT_IN_DISPLAY:Z
+ 
++.field public static final SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
++
+ .field public static final SECURITY_HAPTIC_FEEDBACK_ON_DC_MOTOR:Z
+ 
+ .field public static final SECURITY_LAYERED_BOUNCER_BLUR:Z
+@@ -751,6 +753,10 @@
+ 
+     sput-boolean v3, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY:Z
+ 
++    const/4 v3, 0x1
++
++    sput-boolean v3, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
++
+     const-string/jumbo v7, "SEC_FLOATING_FEATURE_BIOAUTH_CONFIG_FINGERPRINT_FEATURES"
+ 
+     const-string/jumbo v15, "capacitive_home_tablet"
+diff --git a/smali_classes4/com/android/systemui/statusbar/phone/CentralSurfacesImpl.smali b/smali_classes4/com/android/systemui/statusbar/phone/CentralSurfacesImpl.smali
+--- a/smali_classes4/com/android/systemui/statusbar/phone/CentralSurfacesImpl.smali
++++ b/smali_classes4/com/android/systemui/statusbar/phone/CentralSurfacesImpl.smali
+@@ -5829,8 +5829,21 @@
+     invoke-virtual {v13, v0}, Landroid/window/WindowContext;->attachWindow(Landroid/view/View;)V
+ 
+     :cond_3a
+-    sget-object v0, Lcom/android/systemui/LsRune;->VALUE_SUB_DISPLAY_POLICY:Ljava/lang/String;
++    sget-boolean v0, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
+ 
++    if-eqz v0, :cond_opt_cs
++
++    iget-object v0, v3, Lcom/android/systemui/shade/NotificationShadeWindowControllerImpl;->mLp:Landroid/view/WindowManager$LayoutParams;
++
++    iget v10, v0, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
++
++    const/high16 v11, 0x20000
++
++    or-int/2addr v10, v11
++
++    iput v10, v0, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
++
++    :cond_opt_cs
+     iget-object v0, v3, Lcom/android/systemui/shade/NotificationShadeWindowControllerImpl;->mIndicatorCutoutUtil:Lcom/android/systemui/statusbar/phone/IndicatorCutoutUtil;
+ 
+     iget-boolean v0, v0, Lcom/android/systemui/statusbar/phone/IndicatorCutoutUtil;->isUDCModel:Z
 diff --git a/smali_classes4/com/android/systemui/util/DeviceState.smali b/smali_classes4/com/android/systemui/util/DeviceState.smali
 --- a/smali_classes4/com/android/systemui/util/DeviceState.smali
 +++ b/smali_classes4/com/android/systemui/util/DeviceState.smali
@@ -358,10 +491,13 @@ diff --git a/smali_classes4/com/android/systemui/util/DeviceState.smali b/smali_
      :try_end_0
      .catchall {:try_start_0 .. :try_end_0} :catchall_0
  
+-    monitor-exit v0
 +    const/16 v2, 0x2d0
-+
+ 
+-    const/4 v0, 0x1
 +    if-le v1, v2, :cond_small
-+
+ 
+-    return v0
 +    goto :cond_big
 +
 +    :cond_small
@@ -374,114 +510,9 @@ diff --git a/smali_classes4/com/android/systemui/util/DeviceState.smali b/smali_
 +    const/4 v1, 0x1
 +
 +    :cond_return
-     monitor-exit v0
- 
--    const/4 v0, 0x1
--
--    return v0
++    monitor-exit v0
++
 +    return v1
  
      :goto_1
      :try_start_1
-diff --git a/smali_classes4/com/android/systemui/statusbar/phone/CentralSurfacesImpl.smali b/smali_classes4/com/android/systemui/statusbar/phone/CentralSurfacesImpl.smali
---- a/smali_classes4/com/android/systemui/statusbar/phone/CentralSurfacesImpl.smali
-+++ b/smali_classes4/com/android/systemui/statusbar/phone/CentralSurfacesImpl.smali
-@@ -5829,8 +5829,21 @@
-     invoke-virtual {v13, v0}, Landroid/window/WindowContext;->attachWindow(Landroid/view/View;)V
- 
-     :cond_3a
--    sget-object v0, Lcom/android/systemui/LsRune;->VALUE_SUB_DISPLAY_POLICY:Ljava/lang/String;
--
-+    sget-boolean v0, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
-+
-+    if-eqz v0, :cond_opt_cs
-+
-+    iget-object v0, v3, Lcom/android/systemui/shade/NotificationShadeWindowControllerImpl;->mLp:Landroid/view/WindowManager$LayoutParams;
-+
-+    iget v10, v0, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
-+
-+    const/high16 v11, 0x20000
-+
-+    or-int/2addr v10, v11
-+
-+    iput v10, v0, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
-+
-+    :cond_opt_cs
-     iget-object v0, v3, Lcom/android/systemui/shade/NotificationShadeWindowControllerImpl;->mIndicatorCutoutUtil:Lcom/android/systemui/statusbar/phone/IndicatorCutoutUtil;
- 
-     iget-boolean v0, v0, Lcom/android/systemui/statusbar/phone/IndicatorCutoutUtil;->isUDCModel:Z
-diff --git a/smali_classes3/com/android/systemui/shade/SecNotificationShadeWindowControllerHelperImpl.smali b/smali_classes3/com/android/systemui/shade/SecNotificationShadeWindowControllerHelperImpl.smali
---- a/smali_classes3/com/android/systemui/shade/SecNotificationShadeWindowControllerHelperImpl.smali
-+++ b/smali_classes3/com/android/systemui/shade/SecNotificationShadeWindowControllerHelperImpl.smali
-@@ -732,6 +732,19 @@
- 
-     invoke-virtual {v1, v2}, Landroid/view/WindowManager$LayoutParams;->semAddExtensionFlags(I)V
- 
-+    sget-boolean v2, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
-+
-+    if-eqz v2, :cond_opt_shade
-+
-+    iget v2, v1, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
-+
-+    const/high16 v3, 0x60000
-+
-+    or-int/2addr v2, v3
-+
-+    iput v2, v1, Landroid/view/WindowManager$LayoutParams;->samsungFlags:I
-+
-+    :cond_opt_shade
-     iget v2, v1, Landroid/view/WindowManager$LayoutParams;->screenOrientation:I
- 
-     iget-object v3, p0, Lcom/android/systemui/shade/SecNotificationShadeWindowControllerHelperImpl;->pluginAODManagerLazy:Ldagger/Lazy;
-diff --git a/smali_classes2/com/android/systemui/keyguard/KeyguardViewMediator.smali b/smali_classes2/com/android/systemui/keyguard/KeyguardViewMediator.smali
---- a/smali_classes2/com/android/systemui/keyguard/KeyguardViewMediator.smali
-+++ b/smali_classes2/com/android/systemui/keyguard/KeyguardViewMediator.smali
-@@ -7816,6 +7816,15 @@
- 
-     if-eqz v1, :cond_0
- 
-+    sget-boolean v1, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
-+
-+    if-eqz v1, :cond_opt_vm
-+
-+    iget-object v1, p1, Lcom/android/systemui/keyguard/KeyguardViewMediatorHelperImpl;->updateMonitor:Lcom/android/keyguard/KeyguardUpdateMonitor;
-+
-+    invoke-interface {v1}, Lcom/android/keyguard/KeyguardSecUpdateMonitor;->removeMaskViewForOpticalFpSensor()V
-+
-+    :cond_opt_vm
-     invoke-virtual {p1}, Lcom/android/systemui/keyguard/KeyguardViewMediatorHelperImpl;->removeShowMsg()V
- 
-     iget-object p1, p1, Lcom/android/systemui/keyguard/KeyguardViewMediatorHelperImpl;->viewControllerLazy:Ldagger/Lazy;
-diff --git a/smali_classes2/com/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl$playCannedUnlockAnimation$5.smali b/smali_classes2/com/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl$playCannedUnlockAnimation$5.smali
---- a/smali_classes2/com/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl$playCannedUnlockAnimation$5.smali
-+++ b/smali_classes2/com/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl$playCannedUnlockAnimation$5.smali
-@@ -174,8 +174,27 @@
- 
-     invoke-static {v6, v5}, Lcom/android/systemui/keyguard/Log;->d(Ljava/lang/String;Ljava/lang/String;)V
- 
--    sget-object v5, Lcom/android/systemui/LsRune;->VALUE_SUB_DISPLAY_POLICY:Ljava/lang/String;
--
-+    sget-boolean v5, Lcom/android/systemui/LsRune;->SECURITY_FINGERPRINT_IN_DISPLAY_OPTICAL:Z
-+
-+    if-eqz v5, :cond_opt_lu
-+
-+    move-object v5, v0
-+
-+    iget-object v5, v5, Lcom/android/systemui/keyguard/KeyguardSecLegacyUnlockAnimationControllerImpl;->keyguardViewMediatorLazy:Ldagger/Lazy;
-+
-+    invoke-interface {v5}, Ldagger/Lazy;->get()Ljava/lang/Object;
-+
-+    move-result-object v5
-+
-+    check-cast v5, Lcom/android/systemui/keyguard/KeyguardViewMediator;
-+
-+    iget-object v5, v5, Lcom/android/systemui/keyguard/KeyguardViewMediator;->mHelper:Lcom/android/systemui/keyguard/KeyguardViewMediatorHelperImpl;
-+
-+    iget-object v5, v5, Lcom/android/systemui/keyguard/KeyguardViewMediatorHelperImpl;->updateMonitor:Lcom/android/keyguard/KeyguardUpdateMonitor;
-+
-+    invoke-interface {v5}, Lcom/android/keyguard/KeyguardSecUpdateMonitor;->removeMaskViewForOpticalFpSensor()V
-+
-+    :cond_opt_lu
-     new-instance v5, Ljava/lang/StringBuilder;
- 
-     const-string/jumbo v7, "playUnlockAnimation: route="

@@ -1,0 +1,96 @@
+Subject: [PATCH] Delay FOD touch delivery until the light source actually drew
+
+0002 removed the HBM-readiness gate, so the touch-down action
+(turn on light source, then deliver touch to the framework after
+34ms) now runs immediately. When a finger lands while the display
+is still transitioning OFF -> DOZE, the LightSourceView surface
+is not valid yet (lockCanvas: stopped=true, canvas null): the
+circle draws only ~140ms later via the pending-draw redraw, but
+the HAL capture already fired at +34ms on a dark frame and fails
+("hold finger, screen stays dark" on AOD wake touches).
+
+After turnOnLightSource(), check whether the LightSourceView
+canvas was actually obtained; if not, stretch the delivery delay
+from 34ms to 200ms so the pending-draw redraw lands first. The
+HW-light-source branch is untouched (flag register stays 0
+there, stock 34ms delay). The flag lives in a fresh local (v7,
+.locals 7 -> 8, initialized 0 on every path): reusing a register
+from the HW branch's wide argument fails verification with a
+type conflict at the merge (observed VerifyError on device).
+
+Target: SM-S947B (One UI 9.5 / SDK 37) as decoded by the project
+build (scripts/apktool.sh --no-debug-info).
+Java/Smali only; stock r9s fingerprint HAL untouched.
+
+---
+diff --git a/smali/com/samsung/android/biometrics/app/setting/fingerprint/OpticalController$$ExternalSyntheticLambda0.smali b/smali/com/samsung/android/biometrics/app/setting/fingerprint/OpticalController$$ExternalSyntheticLambda0.smali
+--- a/smali/com/samsung/android/biometrics/app/setting/fingerprint/OpticalController$$ExternalSyntheticLambda0.smali
++++ b/smali/com/samsung/android/biometrics/app/setting/fingerprint/OpticalController$$ExternalSyntheticLambda0.smali
+@@ -26,7 +26,7 @@
+ 
+ # virtual methods
+ .method public final run()V
+-    .locals 7
++    .locals 8
+ 
+     iget-byte v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController$$ExternalSyntheticLambda0;->$r8$classId:B
+ 
+@@ -39,6 +39,8 @@
+     return-void
+ 
+     :pswitch_0
++    const/4 v7, 0x0
++
+     iget-boolean v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController;->mIsTouchDown:Z
+ 
+     if-nez v0, :cond_0
+@@ -73,6 +75,31 @@
+ 
+     invoke-interface {v1}, Lcom/samsung/android/biometrics/app/setting/fingerprint/HbmProvider;->turnOnLightSource()V
+ 
++    iget-object v7, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController;->mHbmProvider:Lcom/samsung/android/biometrics/app/setting/fingerprint/HbmProvider;
++
++    check-cast v7, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;
++
++    iget-object v7, v7, Lcom/samsung/android/biometrics/app/setting/fingerprint/UdfpsMaskWindow;->mLightSourceSurfaceView:Lcom/samsung/android/biometrics/app/setting/fingerprint/LightSourceView;
++
++    if-nez v7, :cond_ls_canvas
++
++    const/4 v7, 0x1
++
++    goto :goto_ls_done
++
++    :cond_ls_canvas
++    iget-object v7, v7, Lcom/samsung/android/biometrics/app/setting/fingerprint/LightSourceView;->mCanvas:Landroid/graphics/Canvas;
++
++    if-nez v7, :cond_ls_ok
++
++    const/4 v7, 0x1
++
++    goto :goto_ls_done
++
++    :cond_ls_ok
++    const/4 v7, 0x0
++
++    :goto_ls_done
+     :goto_0
+     iget-object v1, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController;->mH:Landroid/os/Handler;
+ 
+@@ -93,8 +120,17 @@
+     goto :goto_1
+ 
+     :cond_2
++    if-eqz v7, :cond_fast_delay
++
++    const-wide/16 v2, 0xc8
++
++    goto :goto_delay_done
++
++    :cond_fast_delay
+     const-wide/16 v2, 0x22
+ 
++    :goto_delay_done
++
+     :goto_1
+     const/4 p0, 0x2
+ 

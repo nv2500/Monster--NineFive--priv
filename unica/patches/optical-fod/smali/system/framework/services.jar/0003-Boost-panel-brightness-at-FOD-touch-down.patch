@@ -6,7 +6,15 @@ and WindowManager screenBrightness overrides are ignored while
 the display is in DOZE (AOD). Dark-ambient AOD fingerprint
 captures therefore run at panel brightness 12-56 and fail.
 
-In semBioSysUiRequest cmd8 (DVFS acquire = BioSet touch-down):
+In semBioSysUiRequest cmd8 (DVFS acquire = BioSet touch-down),
+gated to non-interactive (DOZE/AOD) display states only: in ON
+state the pulse is pure flash, because SurfaceFlinger reapplies
+its own panel brightness within ~15ms (visible as a whole-screen
+brightening before the light-source circle commits) while HAL
+capture happens hundreds of ms later at the SF value anyway; the
+BioSetting window brightness override covers ON-state capture.
+PowerManager.isInteractive() is read via the ExtImpl mContext
+(v11/v12 are dead scratch after acquireDvfs returns).
 save the current panel brightness, write mask_brightness
 (486 = panel max) to the backlight sysfs node, and post
 MonsterBoostRunnable which re-writes it every 30ms (SF/DPC
@@ -39,10 +47,26 @@ diff --git a/smali/com/android/server/biometrics/sensors/fingerprint/Fingerprint
 index 1f4bf91..a5a4b5c 100644
 --- a/smali/com/android/server/biometrics/sensors/fingerprint/FingerprintService$1.smali
 +++ b/smali/com/android/server/biometrics/sensors/fingerprint/FingerprintService$1.smali
-@@ -3788,6 +3788,76 @@
+@@ -3788,6 +3788,92 @@
  
      invoke-virtual/range {v10 .. v16}, Lcom/android/server/biometrics/SemBiometricBoostingManager;->acquireDvfs(Landroid/content/Context;IILjava/lang/String;II)V
  
++    iget-object v11, v5, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mContext:Landroid/content/Context;
++
++    const-string v12, "power"
++
++    invoke-virtual {v11, v12}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
++
++    move-result-object v11
++
++    check-cast v11, Landroid/os/PowerManager;
++
++    invoke-virtual {v11}, Landroid/os/PowerManager;->isInteractive()Z
++
++    move-result v11
++
++    if-nez v11, :goto_mboost_done
++
 +    sget-object v11, Lcom/android/server/biometrics/sensors/fingerprint/SemFingerprintServiceExtImpl;->mMonsterSavedBrightness:Ljava/lang/String;
 +
 +    if-eqz v11, :cond_mboost
@@ -116,7 +140,7 @@ index 1f4bf91..a5a4b5c 100644
      goto/16 :goto_6
  
      :cond_3
-@@ -3801,6 +3871,38 @@
+@@ -3801,6 +3887,38 @@
  
      invoke-virtual {v0, v1, v2}, Lcom/android/server/biometrics/SemBiometricBoostingManager;->release(Landroid/content/Context;I)V
  

@@ -24,10 +24,7 @@ Java/Smali only; stock r9s fingerprint HAL untouched.
 diff --git a/smali/com/samsung/android/biometrics/app/setting/SysUiUdfpsOpticalManager.smali b/smali/com/samsung/android/biometrics/app/setting/SysUiUdfpsOpticalManager.smali
 --- a/smali/com/samsung/android/biometrics/app/setting/SysUiUdfpsOpticalManager.smali
 +++ b/smali/com/samsung/android/biometrics/app/setting/SysUiUdfpsOpticalManager.smali
-@@ -502,13 +502,13 @@
-     iget-object v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController;->mDisplayStateManager:Lcom/samsung/android/biometrics/app/setting/DisplayStateManager;
- 
-     invoke-virtual {v0}, Lcom/samsung/android/biometrics/app/setting/DisplayStateManager;->isEnabledHbm()Z
+@@ -505,7 +515,7 @@
  
      move-result v0
  
@@ -36,6 +33,3 @@ diff --git a/smali/com/samsung/android/biometrics/app/setting/SysUiUdfpsOpticalM
  
      iget-object v0, p0, Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController;->mActionHandleTouchDown:Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController$$ExternalSyntheticLambda0;
  
-     invoke-virtual {v0}, Lcom/samsung/android/biometrics/app/setting/fingerprint/OpticalController$$ExternalSyntheticLambda0;->run()V
- 
-     goto :goto_0

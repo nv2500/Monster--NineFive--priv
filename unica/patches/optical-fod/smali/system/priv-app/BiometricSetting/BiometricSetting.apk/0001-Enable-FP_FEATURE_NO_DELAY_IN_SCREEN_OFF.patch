@@ -2,7 +2,14 @@ Subject: [PATCH] Enable FP_FEATURE_NO_DELAY_IN_SCREEN_OFF
 
 On the S26+ donor the optical mask client is removed immediately
 on authentication success, which re-arms the full UDFPS delay on
-the next screen-off wake. Declare FP_FEATURE_NO_DELAY_IN_SCREEN_OFF
+the next screen-off wake. Also derive the sensor-type flags the FE way (Utils$Config
+clinit, verbatim from SM-S741B): FP_FEATURE_SENSOR_IS_OPTICAL
+=true and FP_FEATURE_SENSOR_IS_ULTRASONIC from the "ultrasonic"
+substring of the fingerprint features string. The 9.5 donor
+hardcodes IS_ULTRASONIC=true and derives IS_OPTICAL from
+"optical", so on r9s ("optical_display_phone") both end up true
+and enroll guidance picks the ultrasonic branch.
+Declare FP_FEATURE_NO_DELAY_IN_SCREEN_OFF
 (true) and skip removeKeyguardMaskClientIfExist() when it is set,
 matching the One UI 8.0 optical_fod patch. The 9.5 manager has two
 remove sites (display on/off branches); both are gated.
@@ -25,6 +32,26 @@ diff --git a/smali/com/samsung/android/biometrics/app/setting/Utils$Config.smali
  .field public static final FP_FEATURE_SENSOR_IS_IN_DISPLAY_TYPE:Z
  
  .field public static final FP_FEATURE_SENSOR_IS_OPTICAL:Z
+@@ -139,15 +141,15 @@
+ 
+     sput-boolean v3, Lcom/samsung/android/biometrics/app/setting/Utils$Config;->FP_FEATURE_SENSOR_IS_IN_DISPLAY_TYPE:Z
+ 
+-    sput-boolean v3, Lcom/samsung/android/biometrics/app/setting/Utils$Config;->FP_FEATURE_SENSOR_IS_ULTRASONIC:Z
+-
+-    const-string v6, "optical"
++    const-string v6, "ultrasonic"
+ 
+     invoke-virtual {v4, v6}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+ 
+     move-result v6
+ 
+-    sput-boolean v6, Lcom/samsung/android/biometrics/app/setting/Utils$Config;->FP_FEATURE_SENSOR_IS_OPTICAL:Z
++    sput-boolean v6, Lcom/samsung/android/biometrics/app/setting/Utils$Config;->FP_FEATURE_SENSOR_IS_ULTRASONIC:Z
++
++    sput-boolean v3, Lcom/samsung/android/biometrics/app/setting/Utils$Config;->FP_FEATURE_SENSOR_IS_OPTICAL:Z
+ 
+     const-string v6, "powerkey"
+ 
 @@ -201,6 +203,10 @@
      :goto_3
      sput-boolean v4, Lcom/samsung/android/biometrics/app/setting/Utils$Config;->FP_FEATURE_HW_LIGHT_SOURCE:Z
