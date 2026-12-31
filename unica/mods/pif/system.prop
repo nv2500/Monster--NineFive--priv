@@ -1,0 +1,7 @@
+# Latest UN1CA PIF props (pif.json VERSION 20261011, 2026-10-16):
+# https://raw.githubusercontent.com/UN1CA/static_resources/refs/heads/sixteen/pif/pif.json
+# The Settings "Update Play Integrity Fix" entry refreshes these at runtime.
+persist.sys.pif.version=20261011
+persist.sys.pif.fingerprint=google/bluejay_beta/bluejay:CANARY/ZP11.260918.007/16484274:user/release-keys
+persist.sys.pif.security_patch=2026-10-05
+persist.sys.pif.first_api_level=32
