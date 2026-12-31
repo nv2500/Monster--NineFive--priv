@@ -28,17 +28,17 @@
 
     check-cast p1, Landroidx/activity/result/ActivityResult;
 
-    iget v0, p1, Landroidx/activity/result/ActivityResult;->mResultCode:I
+    iget v0, p1, Landroidx/activity/result/ActivityResult;->resultCode:I
 
     const/4 v1, -0x1
 
     if-ne v0, v1, :cond_0
 
-    iget-object v0, p1, Landroidx/activity/result/ActivityResult;->mData:Landroid/content/Intent;
+    iget-object v0, p1, Landroidx/activity/result/ActivityResult;->data:Landroid/content/Intent;
 
     if-eqz v0, :cond_0
 
-    iget-object p1, p1, Landroidx/activity/result/ActivityResult;->mData:Landroid/content/Intent;
+    iget-object p1, p1, Landroidx/activity/result/ActivityResult;->data:Landroid/content/Intent;
 
     invoke-virtual {p1}, Landroid/content/Intent;->getData()Landroid/net/Uri;
 
