@@ -45,6 +45,16 @@ SMALI_PATCH "system" "system/framework/services.jar" \
     'ro.product.model' \
     'ro.product.vendor.model'
 
+# About phone -> Model name must report the target hardware model. The donor
+# system image sets ro.product.system.model to the donor (e.g. SM-S947B),
+# while the stock target vendor image carries the real model
+# (ro.product.vendor.model, e.g. SM-G990E on r9s).
+SMALI_PATCH "system" "system/priv-app/SecSettings/SecSettings.apk" \
+    "smali_classes3/com/samsung/android/settings/deviceinfo/aboutphone/ModelNameProvider.smali" "replace" \
+    'getModelName()Ljava/lang/String;' \
+    'ro.product.model' \
+    'ro.product.vendor.model'
+
 MODEL=$(echo -n "$TARGET_FIRMWARE" | cut -d "/" -f 1)
 REGION=$(echo -n "$TARGET_FIRMWARE" | cut -d "/" -f 2)
 

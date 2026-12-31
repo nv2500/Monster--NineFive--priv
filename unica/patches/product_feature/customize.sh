@@ -388,8 +388,11 @@ if ! $SOURCE_COMMON_SUPPORT_DYN_RESOLUTION_CONTROL; then
     fi
 else
     if ! $TARGET_COMMON_SUPPORT_DYN_RESOLUTION_CONTROL; then
-        # TODO handle this condition
-        LOG_MISSING_PATCHES "SOURCE_COMMON_SUPPORT_DYN_RESOLUTION_CONTROL" "TARGET_COMMON_SUPPORT_DYN_RESOLUTION_CONTROL"
+        # The donor controller reports AVAILABLE unconditionally, so targets
+        # without dynamic resolution control (e.g. r9s, fixed FHD+ panel)
+        # must hide the preference explicitly.
+        APPLY_PATCH "system" "system/priv-app/SecSettings/SecSettings.apk" \
+            "$MODPATH/resolution/SecSettings.apk/0003-Hide-screen-resolution-on-targets-without-dynamic-resolution-control.patch"
     fi
 fi
 

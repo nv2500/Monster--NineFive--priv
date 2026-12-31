@@ -103,15 +103,34 @@ else
 fi
 unset _SERVICES_DEX _STORAGE_MANAGER_SMALI
 
-# # One UI 9 replaced KnoxGuardSeService with KnoxGuard30Service. Match the
-# # upstream KnoxPatch behavior at the new constructor boundary: throw after
-# # the Binder stub is initialised so SystemServer's existing catch path skips
-# # registration without entering the missing KG30 vendor AIDL path.
-# SMALI_PATCH "system" "system/framework/services.jar" \
-#     "smali_classes2/com/samsung/android/knoxguard30/service/KnoxGuard30Service.smali" "replace" \
-#     '<init>(Landroid/content/Context;)V' \
-#     'sput-object p1, Lcom/samsung/android/knoxguard30/service/KnoxGuard30Service;->mContext:Landroid/content/Context;' \
-#     '    new-instance v0, Ljava/lang/UnsupportedOperationException;\n\n    const-string v1, "KnoxGuard 3.0 is unsupported on this port"\n\n    invoke-direct {v0, v1}, Ljava/lang/UnsupportedOperationException;-><init>(Ljava/lang/String;)V\n\n    throw v0'
+# One UI 9 replaced KnoxGuardSeService with KnoxGuard30Service. Upstream
+# KnoxPatch behavior at the new constructor boundary: throw after the Binder
+# stub is initialised so SystemServer's existing catch path skips registration
+# without entering the missing KG30 vendor AIDL path. This is defence in depth
+# behind deknox's SystemServer StartKnoxGuard skip: deknox deletes the kgclient
+# APK, so if KG30 ever registers, checkKGClientIntegrity() fails by design and
+# KGEventHandler locks the device (observed 8135 hard locks). On SDK 37 the
+# constructor keeps the context copy in v0 (move-object/from16), not p1.
+SMALI_PATCH "system" "system/framework/services.jar" \
+    "smali/com/samsung/android/knoxguard30/service/KnoxGuard30Service.smali" "replace" \
+    '<init>(Landroid/content/Context;)V' \
+    'sput-object v0, Lcom/samsung/android/knoxguard30/service/KnoxGuard30Service;->mContext:Landroid/content/Context;' \
+    'sput-object v0, Lcom/samsung/android/knoxguard30/service/KnoxGuard30Service;->mContext:Landroid/content/Context;\n\n    new-instance v0, Ljava/lang/UnsupportedOperationException;\n\n    const-string v1, "KnoxGuard 3.0 is unsupported on this port"\n\n    invoke-direct {v0, v1}, Ljava/lang/UnsupportedOperationException;-><init>(Ljava/lang/String;)V\n\n    throw v0'
+
+# Belt and braces: even if the service object somehow exists, the event
+# handler and every lock-entry point must be inert.
+SMALI_PATCH "system" "system/framework/services.jar" \
+    "smali/com/samsung/android/knoxguard30/service/KGEventHandler.smali" "null" \
+    'handleMessage(Landroid/os/Message;)V'
+SMALI_PATCH "system" "system/framework/services.jar" \
+    "smali/com/samsung/android/knoxguard30/service/KnoxGuard30Service.smali" "return" \
+    'bindAndSetToLockScreen()Z' 'false'
+SMALI_PATCH "system" "system/framework/services.jar" \
+    "smali/com/samsung/android/knoxguard30/service/KnoxGuard30Service.smali" "return" \
+    'setRemoteLockToLockscreen()Z' 'false'
+SMALI_PATCH "system" "system/framework/services.jar" \
+    "smali/com/samsung/android/knoxguard30/service/KnoxGuard30Service.smali" "return" \
+    'kg30_bindToLockScreen()Z' 'false'
 
 # Knox Matrix 3.x verifies parsed attestation objects through FabricCertUtil.
 # Patch the decision points as well as the value-object accessors used by its

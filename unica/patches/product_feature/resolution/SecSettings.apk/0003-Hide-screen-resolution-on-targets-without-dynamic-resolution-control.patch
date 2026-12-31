@@ -1,0 +1,46 @@
+Subject: [PATCH] Hide screen resolution on targets without dynamic resolution control
+
+Stock r9s has a fixed FHD+ panel and no resolution switcher, but the
+S26+ donor's ScreenResolutionPreferenceController reports AVAILABLE
+unconditionally (only desktop windowing hides it), so the "Screen
+resolution" entry shows up in Settings -> Display.
+
+When TARGET_COMMON_SUPPORT_DYN_RESOLUTION_CONTROL is false, return
+UNSUPPORTED_ON_DEVICE (0x3) from getAvailabilityStatus() so the
+preference is hidden, matching stock r9s behaviour. Applied from the
+else branch of the DYN_RESOLUTION_CONTROL block in
+unica/patches/product_feature/customize.sh.
+
+Verified on r9s hardware: entry gone from Settings -> Display.
+
+---
+diff --git a/smali_classes3/com/samsung/android/settings/display/controller/ScreenResolutionPreferenceController.smali b/smali_classes3/com/samsung/android/settings/display/controller/ScreenResolutionPreferenceController.smali
+--- a/smali_classes3/com/samsung/android/settings/display/controller/ScreenResolutionPreferenceController.smali
++++ b/smali_classes3/com/samsung/android/settings/display/controller/ScreenResolutionPreferenceController.smali
+@@ -155,24 +155,9 @@
+ .end method
+ 
+ .method public getAvailabilityStatus()I
+-    .locals 1
+-
+-    sget-object v0, Lcom/samsung/android/settings/Rune;->COMMON_CONFIG_PACKAGE_NAME_SMART_MANAGER:Ljava/lang/String;
+-
+-    iget-object p0, p0, Lcom/android/settingslib/core/AbstractPreferenceController;->mContext:Landroid/content/Context;
+-
+-    invoke-static {p0}, Lcom/android/settings/Utils;->isDesktopWindowing(Landroid/content/Context;)Z
+-
+-    move-result p0
+-
+-    if-eqz p0, :cond_0
+-
+-    const/4 p0, 0x5
+-
+-    return p0
++    .locals 0
+ 
+-    :cond_0
+-    const/4 p0, 0x0
++    const/4 p0, 0x3
+ 
+     return p0
+ .end method
