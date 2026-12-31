@@ -36,6 +36,34 @@
     return-void
 .end method
 
+.method public static buildPreferenceControllers$1(Landroid/content/Context;Landroidx/fragment/app/Fragment;)Ljava/util/List;
+    .locals 3
+
+    new-instance v0, Ljava/util/ArrayList;
+
+    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
+
+    new-instance v1, Lio/mesalabs/unica/settings/keybox/KeyboxLoadPreferenceController;
+
+    const-string/jumbo v2, "unica_keybox_load"
+
+    invoke-direct {v1, p0, v2, p1}, Lio/mesalabs/unica/settings/keybox/KeyboxLoadPreferenceController;-><init>(Landroid/content/Context;Ljava/lang/String;Landroidx/fragment/app/Fragment;)V
+
+    invoke-virtual {v0, v1}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+
+    return-object v0
+.end method
+
+.method public final createPreferenceControllers(Landroid/content/Context;)Ljava/util/List;
+    .locals 0
+
+    invoke-static {p1, p0}, Lio/mesalabs/unica/settings/spoof/SpoofSettingsFragment;->buildPreferenceControllers$1(Landroid/content/Context;Landroidx/fragment/app/Fragment;)Ljava/util/List;
+
+    move-result-object p0
+
+    return-object p0
+.end method
+
 .method public final getLogTag()Ljava/lang/String;
     .locals 0
 

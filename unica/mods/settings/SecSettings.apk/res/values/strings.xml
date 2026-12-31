@@ -65,5 +65,19 @@
     <string name="monsterrom_build_codename">Build codename</string>
     <string name="unica_hide_dev_title">Hide developer status</string>
     <string name="unica_launcher_anim_type_title">Launcher animation type</string>
+    <string name="unica_keybox_title">Spoof hardware attestation</string>
+    <string name="unica_keybox_load_title">Import keybox XML file</string>
+    <string name="unica_keybox_clear_title">Delete keybox data</string>
+    <string name="unica_keybox_status_checking">Checking validity…</string>
+    <string name="unica_keybox_status_loaded">Keybox loaded</string>
+    <string name="unica_keybox_status_valid">Valid keybox</string>
+    <string name="unica_keybox_status_revoked">Revoked keybox</string>
+    <string name="unica_keybox_status_no_data">No keybox data</string>
+    <string name="unica_keybox_toast_loaded">Keybox file loaded.</string>
+    <string name="unica_keybox_toast_cleared">Keybox data cleared.</string>
+    <string name="unica_keybox_toast_error">An error occurred.</string>
+    <string name="unica_keybox_toast_error_xml">Could not parse XML file.</string>
+    <string name="unica_keybox_toast_not_valid">Keybox file not valid.</string>
+    <string name="unica_keybox_toast_not_gak">Keybox is not signed by Google.</string>
 </resources>
 
