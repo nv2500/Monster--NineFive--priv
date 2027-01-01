@@ -1,5 +1,5 @@
 APPLY_PATCH "system" "system/framework/framework.jar" \
-    "$MODPATH/smali/system/framework/framework.jar/0001-Introduce-PlayIntegrityHooks.patch"
+    "$MODPATH/framework.jar/0001-Introduce-PlayIntegrityHooks.patch"
 SMALI_PATCH "system" "system/framework/framework.jar" \
     "smali/android/app/Instrumentation.smali" "replace" \
     'newApplication(Ljava/lang/Class;Landroid/content/Context;)Landroid/app/Application;' \
@@ -35,7 +35,7 @@ fi
 unset NMS_PRIMARY_DIR NMS_SECONDARY_DIR f
 
 APPLY_PATCH "system" "system/framework/services.jar" \
-    "$MODPATH/smali/system/framework/services.jar/0001-Introduce-PlayIntegrityHooks.patch"
+    "$MODPATH/services.jar/0001-Introduce-PlayIntegrityHooks.patch"
 
 if [ ! -f "$APKTOOL_DIR/system/framework/framework.jar/smali_classes6/io/mesalabs/unica/KeyboxImitationHooks.smali" ]; then
     SMALI_PATCH "system" "system/framework/framework.jar" \
