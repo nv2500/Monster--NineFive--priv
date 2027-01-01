@@ -4,6 +4,8 @@
 
 
 # static fields
+.field private static final GOOGLE_RKP_ROOT_PUBLIC_KEY:Ljava/lang/String; = "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEI9ojcU7fPlsFCjxy6IRqzgeOoK0b+YsV9FPQywiyw8EQRTkJ9u3qwfnI4DGoSLlBqClTXJfgfCcZvs60FikNMHnu4fkRzObfgDkU2KNXezT9/RQ+XvNslxPHrHCowhGr"
+
 .field private static final GOOGLE_ROOT_PUBLIC_KEY:Ljava/lang/String; = "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAr7bHgiuxpwHsK7Qui8xUFmOr75gvMsd/dTEDDJdSSxtf6An7xyqpRR90PL2abxM1dEqlXnf2tqw1Ne4Xwl5jlRfdnJLmN0pTy/4lj4/7tv0Sk3iiKkypnEUtR6WfMgH0QZfKHM1+di+y9TFRtv6y//0rb+T+W8a9nsNL/ggjnar86461qO0rOs2cXjp3kOG1FEJ5MVmFmBGtnrKpa73XpXyTqRxB/M0n1n/W9nGqC4FSYa04T6N5RIZGBN2z2MT5IKGbFlbC8UrW0DxW7AYImQQcHtGl/m00QLVWutHQoVJYnFPlXTcHYvASLu+RhhsbDmxMgJJ0mcDpvsC4PjvB+TxywElgS70vE0XmLD+OJtvsBslHZvPBKCOdT0MS+tgSOIfga+z1Z1g7+DVagf7quvmag8jfPioyKvxnK/EgsTUVi2ghzq8wm27ud/mIM7AY2qEORR8Go3TVB4HzWQgpZrt3i5MIlCaY504LzSRiigHCzAPlHws+W0rB5N+er5/2pJKnfBSDiCiFAVtCLOZ7gLiMm0jhO2B6tUXHI/+MRPjy02i59lINMRRev56GKtcd9qO/0kUJWdZTdA2XoS82ixPvZtXQpUpuL12ab+9EaDK8Z4RHJYYfCT3Q5vNAXaiWQ+8PTWm2QgBR/bkwSWc+NpUFgNPN9PvQi8WEg5UmAGMCAwEAAQ=="
 
 .field private static final REVOCATION_LIST_URL:Ljava/lang/String; = "https://android.googleapis.com/attestation/status"
@@ -937,6 +939,12 @@
 
     move-result-object v5
 
+    sget-object v7, Lio/mesalabs/unica/settings/keybox/KeyboxUtils;->GOOGLE_RKP_ROOT_PUBLIC_KEY:Ljava/lang/String;
+
+    invoke-static {v7, v6}, Landroid/util/Base64;->decode(Ljava/lang/String;I)[B
+
+    move-result-object v7
+
     :try_start_5
     invoke-virtual {v0}, Ljava/util/ArrayList;->getLast()Ljava/lang/Object;
 
@@ -958,9 +966,15 @@
 
     invoke-static {v0, v5}, Ljava/util/Arrays;->equals([B[B)Z
 
-    move-result v0
+    move-result v6
 
-    if-eqz v0, :cond_e
+    if-nez v6, :cond_d
+
+    invoke-static {v0, v7}, Ljava/util/Arrays;->equals([B[B)Z
+
+    move-result v6
+
+    if-nez v6, :cond_d
 
     invoke-virtual {v4}, Ljava/util/ArrayList;->getLast()Ljava/lang/Object;
 
@@ -982,9 +996,15 @@
 
     invoke-static {v0, v5}, Ljava/util/Arrays;->equals([B[B)Z
 
-    move-result v0
+    move-result v6
 
-    if-nez v0, :cond_d
+    if-nez v6, :cond_d
+
+    invoke-static {v0, v7}, Ljava/util/Arrays;->equals([B[B)Z
+
+    move-result v6
+
+    if-nez v6, :cond_d
 
     goto :goto_5
 
