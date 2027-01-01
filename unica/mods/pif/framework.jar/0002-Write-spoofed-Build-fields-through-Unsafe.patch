@@ -1,0 +1,198 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MonsterROM <rom@local>
+Date: Thu, 31 Dec 2026 22:50:00 -0600
+Subject: [PATCH] Write spoofed Build fields through Unsafe on SDK 37
+
+Android 17/SDK 37 rejects ordinary reflection writes to public static
+final Build/Build$VERSION fields with IllegalAccessException, so the
+PIF hook ran in com.google.android.gms.unstable but every
+FINGERPRINT/MODEL/SECURITY_PATCH override was rejected. Use the
+jdk.internal.misc.Unsafe static field primitives, which bypass the
+final-field access check for boot-classpath framework code. The old
+sun.misc.Unsafe class on Android does not expose staticFieldBase or
+staticFieldOffset.
+
+The wide J offset occupies two registers in each invoke register list.
+
+---
+diff --git a/smali_classes6/io/mesalabs/unica/PlayIntegrityHooks.smali b/smali_classes6/io/mesalabs/unica/PlayIntegrityHooks.smali
+--- a/smali_classes6/io/mesalabs/unica/PlayIntegrityHooks.smali
++++ b/smali_classes6/io/mesalabs/unica/PlayIntegrityHooks.smali
+@@ -243,60 +243,67 @@
+     throw v0
+ .end method
+ 
+-.method private static blacklist setPropValue(Ljava/lang/String;Ljava/lang/Object;)V
++.method private static blacklist unsafe()Ljdk/internal/misc/Unsafe;
+     .locals 2
+ 
+-    const-string v0, "Defining prop "
+-
+     :try_start_0
+-    new-instance v1, Ljava/lang/StringBuilder;
++    const-class v0, Ljdk/internal/misc/Unsafe;
+ 
+-    invoke-direct {v1, v0}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
++    const-string v1, "theUnsafe"
+ 
+-    invoke-virtual {v1, p0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++    invoke-virtual {v0, v1}, Ljava/lang/Class;->getDeclaredField(Ljava/lang/String;)Ljava/lang/reflect/Field;
+ 
+     move-result-object v0
+ 
+-    const-string v1, " to "
++    const/4 v1, 0x1
+ 
+-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++    invoke-virtual {v0, v1}, Ljava/lang/reflect/Field;->setAccessible(Z)V
+ 
+-    move-result-object v0
++    const/4 v1, 0x0
+ 
+-    invoke-virtual {p1}, Ljava/lang/Object;->toString()Ljava/lang/String;
++    invoke-virtual {v0, v1}, Ljava/lang/reflect/Field;->get(Ljava/lang/Object;)Ljava/lang/Object;
+ 
+-    move-result-object v1
++    move-result-object v0
+ 
+-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++    check-cast v0, Ljdk/internal/misc/Unsafe;
++    :try_end_0
++    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+ 
+-    move-result-object v0
++    return-object v0
+ 
+-    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
++    :catch_0
++    move-exception v0
+ 
+-    move-result-object v0
++    const/4 v0, 0x0
+ 
+-    invoke-static {v0}, Lio/mesalabs/unica/PlayIntegrityHooks;->dlog(Ljava/lang/String;)V
++    return-object v0
++.end method
+ 
++.method private static blacklist setPropValue(Ljava/lang/String;Ljava/lang/Object;)V
++    .locals 5
++
++    :try_start_0
+     const-class v0, Landroid/os/Build;
+ 
+     invoke-virtual {v0, p0}, Ljava/lang/Class;->getDeclaredField(Ljava/lang/String;)Ljava/lang/reflect/Field;
+ 
+-    move-result-object v0
++    move-result-object v1
+ 
+-    const/4 v1, 0x1
++    invoke-static {}, Lio/mesalabs/unica/PlayIntegrityHooks;->unsafe()Ljdk/internal/misc/Unsafe;
+ 
+-    invoke-virtual {v0, v1}, Ljava/lang/reflect/Field;->setAccessible(Z)V
++    move-result-object v0
+ 
+-    const/4 v1, 0x0
++    invoke-virtual {v0, v1}, Ljdk/internal/misc/Unsafe;->staticFieldBase(Ljava/lang/reflect/Field;)Ljava/lang/Object;
+ 
+-    invoke-virtual {v0, v1, p1}, Ljava/lang/reflect/Field;->set(Ljava/lang/Object;Ljava/lang/Object;)V
++    move-result-object v2
++
++    invoke-virtual {v0, v1}, Ljdk/internal/misc/Unsafe;->staticFieldOffset(Ljava/lang/reflect/Field;)J
+ 
+-    const/4 p1, 0x0
++    move-result-wide v3
+ 
+-    invoke-virtual {v0, p1}, Ljava/lang/reflect/Field;->setAccessible(Z)V
++    invoke-virtual {v0, v2, v3, v4, p1}, Ljdk/internal/misc/Unsafe;->putObject(Ljava/lang/Object;JLjava/lang/Object;)V
+     :try_end_0
+-    .catch Ljava/lang/NoSuchFieldException; {:try_start_0 .. :try_end_0} :catch_0
+-    .catch Ljava/lang/IllegalAccessException; {:try_start_0 .. :try_end_0} :catch_0
++    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+ 
+     return-void
+ 
+@@ -398,33 +405,30 @@
+ .end method
+ 
+ .method private static blacklist setVersionFieldInt(Ljava/lang/String;I)V
+-    .locals 2
++    .locals 5
+ 
+     :try_start_0
+     const-class v0, Landroid/os/Build$VERSION;
+ 
+     invoke-virtual {v0, p0}, Ljava/lang/Class;->getDeclaredField(Ljava/lang/String;)Ljava/lang/reflect/Field;
+ 
+-    move-result-object v0
+-
+-    const/4 v1, 0x1
++    move-result-object v1
+ 
+-    invoke-virtual {v0, v1}, Ljava/lang/reflect/Field;->setAccessible(Z)V
++    invoke-static {}, Lio/mesalabs/unica/PlayIntegrityHooks;->unsafe()Ljdk/internal/misc/Unsafe;
+ 
+-    invoke-static {p1}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
++    move-result-object v0
+ 
+-    move-result-object p1
++    invoke-virtual {v0, v1}, Ljdk/internal/misc/Unsafe;->staticFieldBase(Ljava/lang/reflect/Field;)Ljava/lang/Object;
+ 
+-    const/4 v1, 0x0
++    move-result-object v2
+ 
+-    invoke-virtual {v0, v1, p1}, Ljava/lang/reflect/Field;->set(Ljava/lang/Object;Ljava/lang/Object;)V
++    invoke-virtual {v0, v1}, Ljdk/internal/misc/Unsafe;->staticFieldOffset(Ljava/lang/reflect/Field;)J
+ 
+-    const/4 p1, 0x0
++    move-result-wide v3
+ 
+-    invoke-virtual {v0, p1}, Ljava/lang/reflect/Field;->setAccessible(Z)V
++    invoke-virtual {v0, v2, v3, v4, p1}, Ljdk/internal/misc/Unsafe;->putInt(Ljava/lang/Object;JI)V
+     :try_end_0
+-    .catch Ljava/lang/NoSuchFieldException; {:try_start_0 .. :try_end_0} :catch_0
+-    .catch Ljava/lang/IllegalAccessException; {:try_start_0 .. :try_end_0} :catch_0
++    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+ 
+     return-void
+ 
+@@ -453,29 +457,30 @@
+ .end method
+ 
+ .method private static blacklist setVersionFieldString(Ljava/lang/String;Ljava/lang/String;)V
+-    .locals 2
++    .locals 5
+ 
+     :try_start_0
+     const-class v0, Landroid/os/Build$VERSION;
+ 
+     invoke-virtual {v0, p0}, Ljava/lang/Class;->getDeclaredField(Ljava/lang/String;)Ljava/lang/reflect/Field;
+ 
+-    move-result-object v0
++    move-result-object v1
+ 
+-    const/4 v1, 0x1
++    invoke-static {}, Lio/mesalabs/unica/PlayIntegrityHooks;->unsafe()Ljdk/internal/misc/Unsafe;
+ 
+-    invoke-virtual {v0, v1}, Ljava/lang/reflect/Field;->setAccessible(Z)V
++    move-result-object v0
+ 
+-    const/4 v1, 0x0
++    invoke-virtual {v0, v1}, Ljdk/internal/misc/Unsafe;->staticFieldBase(Ljava/lang/reflect/Field;)Ljava/lang/Object;
++
++    move-result-object v2
+ 
+-    invoke-virtual {v0, v1, p1}, Ljava/lang/reflect/Field;->set(Ljava/lang/Object;Ljava/lang/Object;)V
++    invoke-virtual {v0, v1}, Ljdk/internal/misc/Unsafe;->staticFieldOffset(Ljava/lang/reflect/Field;)J
+ 
+-    const/4 p1, 0x0
++    move-result-wide v3
+ 
+-    invoke-virtual {v0, p1}, Ljava/lang/reflect/Field;->setAccessible(Z)V
++    invoke-virtual {v0, v2, v3, v4, p1}, Ljdk/internal/misc/Unsafe;->putObject(Ljava/lang/Object;JLjava/lang/Object;)V
+     :try_end_0
+-    .catch Ljava/lang/NoSuchFieldException; {:try_start_0 .. :try_end_0} :catch_0
+-    .catch Ljava/lang/IllegalAccessException; {:try_start_0 .. :try_end_0} :catch_0
++    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+ 
+     return-void
+ 
