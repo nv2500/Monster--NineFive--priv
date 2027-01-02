@@ -1,0 +1,4 @@
+id=bassquality
+name=Bass quality (Elite speaker tuning)
+author=MonsterROM
+description=Speaker-only subset of EliteUI Audio Quality (p3s): CS35L41 boost/VPBR retune + Dolby speaker tuning for cleaner phone-speaker bass. Mic/HPF gains from the donor pack are deliberately excluded.
